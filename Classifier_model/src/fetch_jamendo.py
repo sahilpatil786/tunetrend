@@ -52,11 +52,12 @@ def _collect_cohort(
     min_listens: int,
     min_days: int | None,
     max_days: int | None,
+    start_offset: int = 0,
 ) -> list:
     today = date.today()
     collected = []
     artist_counts: dict = {}
-    offset = 0
+    offset = start_offset
 
     while len(collected) < target_n:
         logging.info(f"[{order}] Fetching offset={offset}, collected={len(collected)}")
@@ -138,7 +139,7 @@ def collect_metadata(
     os.makedirs(os.path.dirname(out_path) if os.path.dirname(out_path) else ".", exist_ok=True)
 
     with requests.Session() as session:
-        logging.info(f"Collecting {popular_n} popular tracks...")
+        logging.info(f"Collecting {popular_n} popular tracks (starting at offset 400)...")
         popular = _collect_cohort(
             session, client_id, tag,
             order="popularity_total",
@@ -147,6 +148,7 @@ def collect_metadata(
             min_listens=min_listens,
             min_days=None,
             max_days=None,
+            start_offset=400,
         )
 
         logging.info(f"Collecting {latest_n} latest tracks (min_days={min_days}, max_days={max_days}, min_listens={min_listens})...")
