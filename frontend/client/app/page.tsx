@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { HomePage } from "../components/HomePage";
 import { LoadingScreen } from "../components/LoadingScreen";
-import { UploadStatistics } from "../components/UploadStatistics";
+import UploadStatistics from "@/components/UploadStatistics";
 
 export default function Home() {
   const [appState, setAppState] = useState<"home" | "loading" | "stats">("home");
@@ -13,7 +13,7 @@ export default function Home() {
   }
 
   if (appState === "stats") {
-    return <UploadStatistics totalDuration={10000} />;
+    return <UploadStatistics introDuration={4000} featureDuration={3000} />;
   }
 
   return <HomePage onUpload={() => setAppState("loading")} />;

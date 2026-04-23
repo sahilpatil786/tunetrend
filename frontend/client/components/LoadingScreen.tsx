@@ -33,8 +33,8 @@ export function LoadingScreen({ onComplete }: LoadingScreenProps) {
   }, [currentStep, onComplete]);
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans relative">
-      <div className="pt-40 md:pt-48 pl-12 md:pl-24">
+    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-start justify-start gap-12 px-64 py-36">
+      <div className="w-full">
         <AnimatePresence mode="wait">
           <motion.div
             key={currentStep}
