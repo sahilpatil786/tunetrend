@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>TuneTrend — Admin</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Mono:wght@400;500&family=Bricolage+Grotesque:wght@300;500;700&display=swap" rel="stylesheet"/>
+  <style>
+    :root{
+      --bg:#080810;--card:#13132a;--border:rgba(255,255,255,0.07);
+      --green:#00ff87;--blue:#60efff;--red:#ff6b6b;--yellow:#ffd60a;
+      --text:#f0f0ff;--muted:rgba(240,240,255,0.45);
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--text);font-family:'Bricolage Grotesque',sans-serif;min-height:100vh;padding:2rem 1rem 4rem}
+    .inner{max-width:900px;margin:0 auto}
+
+    .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:3rem;flex-wrap:wrap;gap:1rem}
+    .logo{font-family:'Syne',sans-serif;font-weight:800;font-size:1.8rem;background:linear-gradient(135deg,var(--green),var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+    .badge{font-family:'DM Mono',monospace;font-size:0.72rem;letter-spacing:0.1em;text-transform:uppercase;padding:0.3rem 0.8rem;border-radius:100px;background:rgba(255,107,107,0.1);color:var(--red);border:1px solid rgba(255,107,107,0.2)}
+    .toplinks{display:flex;gap:1rem;align-items:center}
+    .toplinks a{font-family:'DM Mono',monospace;font-size:0.8rem;color:var(--muted);text-decoration:none;transition:color 0.2s}
+    .toplinks a:hover{color:var(--text)}
+
+    h2{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;margin-bottom:1.25rem;letter-spacing:0.02em}
+
+    /* Train card */
+    .train-card{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:2rem;margin-bottom:2rem}
+    .form-row{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.25rem}
+    @media(max-width:520px){.form-row{grid-template-columns:1fr}}
+    label{display:block;font-family:'DM Mono',monospace;font-size:0.72rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);margin-bottom:0.4rem}
+    input[type=text]{
+      width:100%;background:rgba(255,255,255,0.04);border:1.5px solid rgba(255,255,255,0.1);
+      border-radius:12px;padding:0.75rem 1rem;color:var(--text);
+      font-family:'DM Mono',monospace;font-size:0.95rem;outline:none;transition:border-color 0.2s;
+    }
+    input[type=text]:focus{border-color:var(--blue)}
+    input[type=text]::placeholder{color:rgba(255,255,255,0.2)}
+
+    .drop-zone{
+      border:2px dashed rgba(96,239,255,0.25);border-radius:16px;
+      padding:2.5rem;text-align:center;cursor:pointer;
+      transition:all 0.3s ease;background:rgba(96,239,255,0.02);
+      position:relative;
+    }
+    .drop-zone:hover,.drop-zone.dragging{
+      border-color:var(--green);background:rgba(0,255,135,0.04);
+      box-shadow:0 0 30px rgba(0,255,135,0.15);
+    }
+    .drop-zone .dz-icon{font-size:2rem;margin-bottom:0.75rem}
+    .drop-zone .dz-title{font-family:'Syne',sans-serif;font-weight:700;font-size:1.1rem;margin-bottom:0.35rem}
+    .drop-zone .dz-sub{font-size:0.85rem;color:var(--muted)}
+    .drop-zone .dz-file{font-family:'DM Mono',monospace;font-size:0.82rem;color:var(--green);margin-top:0.5rem}
+    #csv-input{display:none}
+
+    .train-btn{
+      margin-top:1.25rem;width:100%;background:linear-gradient(135deg,var(--green),var(--blue));
+      color:#000;font-family:'Syne',sans-serif;font-weight:700;font-size:1rem;
+      padding:0.9rem;border:none;border-radius:12px;cursor:pointer;transition:opacity 0.2s;
+    }
+    .train-btn:hover{opacity:0.9}
+    .train-btn:disabled{opacity:0.4;cursor:not-allowed}
+
+    /* Status */
+    #train-status{margin-top:1rem;padding:1rem 1.25rem;border-radius:12px;font-size:0.9rem;display:none}
+    .status-loading{background:rgba(96,239,255,0.08);border:1px solid rgba(96,239,255,0.2);color:var(--blue)}
+    .status-success{background:rgba(0,255,135,0.08);border:1px solid rgba(0,255,135,0.2);color:var(--green)}
+    .status-error  {background:rgba(255,107,107,0.08);border:1px solid rgba(255,107,107,0.2);color:var(--red)}
+
+    /* Models table */
+    .models-card{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:2rem}
+    table{width:100%;border-collapse:collapse}
+    th{font-family:'DM Mono',monospace;font-size:0.72rem;letter-spacing:0.08em;text-transform:uppercase;color:var(--muted);text-align:left;padding-bottom:0.75rem;border-bottom:1px solid var(--border)}
+    td{padding:0.9rem 0;border-bottom:1px solid rgba(255,255,255,0.04);font-size:0.9rem;vertical-align:middle}
+    tr:last-child td{border-bottom:none}
+    .genre-name{font-family:'Syne',sans-serif;font-weight:700;text-transform:capitalize}
+    .auc-val{font-family:'DM Mono',monospace;font-size:0.88rem;color:var(--green)}
+    .mono{font-family:'DM Mono',monospace;font-size:0.85rem;color:var(--muted)}
+    .del-btn{
+      font-family:'DM Mono',monospace;font-size:0.75rem;padding:0.35rem 0.75rem;
+      border-radius:8px;border:1px solid rgba(255,107,107,0.25);
+      background:rgba(255,107,107,0.08);color:var(--red);cursor:pointer;
+      transition:all 0.2s;
+    }
+    .del-btn:hover{background:rgba(255,107,107,0.2);border-color:var(--red)}
+    .empty-state{text-align:center;padding:2rem;color:var(--muted);font-size:0.9rem}
+
+    .note{font-size:0.82rem;color:var(--muted);line-height:1.6;margin-top:1rem;font-family:'DM Mono',monospace}
+  </style>
+</head>
+<body>
+<div class="inner">
+
+  <div class="topbar">
+    <div style="display:flex;align-items:center;gap:1rem">
+      <div class="logo">TuneTrend</div>
+      <span class="badge">Admin</span>
+    </div>
+    <div class="toplinks">
+      <a href="/">← Main App</a>
+      <a href="/admin/logout">Logout</a>
+    </div>
+  </div>
+
+  <!-- Train new model -->
+  <div class="train-card">
+    <h2>Train a New Genre Model</h2>
+
+    <div class="form-row">
+      <div>
+        <label for="genre-input">Genre Name</label>
+        <input type="text" id="genre-input" placeholder="e.g. jazz, hiphop, electronic" />
+      </div>
+      <div style="display:flex;align-items:flex-end">
+        <p class="note" style="margin:0">Must be alphanumeric. Use underscores for spaces (e.g. hip_hop).</p>
+      </div>
+    </div>
+
+    <label>features.csv from your pipeline</label>
+    <div class="drop-zone" id="drop-zone">
+      <div class="dz-icon">📊</div>
+      <div class="dz-title">Drop features.csv here</div>
+      <div class="dz-sub">Output of features.py — must include audio columns + label or listens_per_day</div>
+      <div class="dz-file" id="dz-filename"></div>
+    </div>
+    <input type="file" id="csv-input" accept=".csv"/>
+
+    <button class="train-btn" id="train-btn" onclick="trainModel()">Train Model</button>
+    <div id="train-status"></div>
+
+    <p class="note">
+      The CSV should be the direct output of <code>features.py</code> (audio-only, ~110 columns).
+      The app will strip metadata columns automatically and train an XGBClassifier
+      with an 80/20 artist-grouped split.
+    </p>
+  </div>
+
+  <!-- Existing models -->
+  <div class="models-card">
+    <h2>Trained Models</h2>
+    {% if models %}
+    <table>
+      <thead>
+        <tr>
+          <th>Genre</th>
+          <th>Tracks</th>
+          <th>CV AUC</th>
+          <th>CV F1</th>
+          <th>CV Acc</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="models-tbody">
+        {% for m in models %}
+        <tr id="row-{{ m.genre }}">
+          <td><span class="genre-name">{{ m.genre.replace('_',' ') }}</span></td>
+          <td class="mono">{{ m.train_size }}</td>
+          <td class="auc-val">{{ m.cv_auc }}</td>
+          <td class="mono">{{ m.cv_f1 }}</td>
+          <td class="mono">{{ m.cv_acc }}</td>
+          <td><button class="del-btn" onclick="deleteModel('{{ m.genre }}')">Delete</button></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty-state" id="empty-state">No models trained yet. Upload a features.csv above to get started.</div>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+  let selectedFile = null;
+
+  const dropZone  = document.getElementById('drop-zone');
+  const csvInput  = document.getElementById('csv-input');
+  const dzFilename = document.getElementById('dz-filename');
+
+  dropZone.addEventListener('click', () => csvInput.click());
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragging'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragging'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault(); dropZone.classList.remove('dragging');
+    const f = e.dataTransfer.files[0];
+    if (f) setFile(f);
+  });
+  csvInput.addEventListener('change', () => { if (csvInput.files[0]) setFile(csvInput.files[0]); });
+
+  function setFile(f) {
+    selectedFile = f;
+    dzFilename.textContent = '✓ ' + f.name + ' (' + (f.size/1024/1024).toFixed(1) + ' MB)';
+    dropZone.style.borderColor = '#00ff87';
+  }
+
+  function setStatus(type, msg) {
+    const el = document.getElementById('train-status');
+    el.className = 'status-' + type;
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+
+  async function trainModel() {
+    const genre = document.getElementById('genre-input').value.trim().toLowerCase().replace(/\s+/g,'_');
+    if (!genre)        { setStatus('error', 'Enter a genre name.'); return; }
+    if (!selectedFile) { setStatus('error', 'Drop a features.csv first.'); return; }
+
+    const btn = document.getElementById('train-btn');
+    btn.disabled = true;
+    setStatus('loading', `Training ${genre} model on ${selectedFile.name}… this may take 20–60 seconds.`);
+
+    const fd = new FormData();
+    fd.append('genre', genre);
+    fd.append('file',  selectedFile);
+
+    try {
+      const res  = await fetch('/admin/train', { method:'POST', body: fd });
+      const data = await res.json();
+      if (!res.ok || data.error) { setStatus('error', data.error); btn.disabled=false; return; }
+
+      setStatus('success',
+        `✓ ${genre} model trained! ${data.train_size} tracks · AUC ${data.cv_auc} · F1 ${data.cv_f1} · Acc ${data.cv_acc} · ${data.features} features`
+      );
+
+      // Add row to table
+      const tbody = document.getElementById('models-tbody');
+      document.getElementById('empty-state') && document.getElementById('empty-state').remove();
+      if (!tbody) {
+        // Rebuild table if it didn't exist
+        location.reload(); return;
+      }
+      const existing = document.getElementById('row-' + data.genre);
+      if (existing) existing.remove();
+      const tr = document.createElement('tr');
+      tr.id = 'row-' + data.genre;
+      tr.innerHTML = `
+        <td><span class="genre-name">${data.genre.replace(/_/g,' ')}</span></td>
+        <td class="mono">${data.train_size}</td>
+        <td class="auc-val">${data.cv_auc}</td>
+        <td class="mono">${data.cv_f1}</td>
+        <td class="mono">${data.cv_acc}</td>
+        <td><button class="del-btn" onclick="deleteModel('${data.genre}')">Delete</button></td>`;
+      tbody.appendChild(tr);
+
+      // Reset form
+      document.getElementById('genre-input').value = '';
+      selectedFile = null;
+      dzFilename.textContent = '';
+      dropZone.style.borderColor = '';
+      btn.disabled = false;
+    } catch(e) {
+      setStatus('error', 'Server error: ' + e.message);
+      btn.disabled = false;
+    }
+  }
+
+  async function deleteModel(genre) {
+    if (!confirm(`Delete the ${genre} model? This cannot be undone.`)) return;
+    const res  = await fetch('/admin/delete/' + genre, { method:'POST' });
+    const data = await res.json();
+    if (data.success) {
+      document.getElementById('row-' + genre)?.remove();
+    } else {
+      alert('Delete failed: ' + data.error);
+    }
+  }
+</script>
+</body>
+</html>
