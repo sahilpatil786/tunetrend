@@ -58,12 +58,18 @@ function RhythmBall() {
 interface UploadStatisticsProps {
   introDuration?: number; // How long the Title + Basic Stats are shown combined
   featureDuration?: number; // How long each individual feature is shown
+  analysisData?: any; // Data from backend
 }
 
 // --- SUB-COMPONENTS FOR CLEANER ABSTRACTION ---
 
-// Renders the initial title and the basic stats (BPM, Genre, Key)
-function TitleAndStats({ step }: { step: number }) {
+// Renders the initial title and the basic stats (BPM, Genre, Key/Tier)
+function TitleAndStats({ step, data }: { step: number; data?: any }) {
+  const filename = data?.filename || "Untitled.wav";
+  const bpm = data?.tempo_bpm ? Math.round(data.tempo_bpm) : "—";
+  const genre = data?.genre ? data.genre.toUpperCase() : "—";
+  const tier = data?.tier || "—";
+
   return (
     <motion.div
       key="intro-sequence"
@@ -79,7 +85,7 @@ function TitleAndStats({ step }: { step: number }) {
         transition={{ duration: 0.8, ease: "easeOut" }}
         className="mb-8"
       >
-        <h2 className="text-3xl md:text-4xl font-light text-zinc-900 tracking-wide">Untitled.wav</h2>
+        <h2 className="text-3xl md:text-4xl font-light text-zinc-900 tracking-wide">{filename}</h2>
       </motion.div>
 
       {/* Statistics Grid */}
@@ -91,15 +97,15 @@ function TitleAndStats({ step }: { step: number }) {
       >
         <div className="flex flex-col gap-1">
           <span className="text-[10px] tracking-widest text-zinc-400 uppercase">BPM</span>
-          <span className="text-2xl font-normal text-zinc-900">128</span>
+          <span className="text-2xl font-normal text-zinc-900">{bpm}</span>
         </div>
         <div className="flex flex-col gap-1">
           <span className="text-[10px] tracking-widest text-zinc-400 uppercase">GENRE</span>
-          <span className="text-2xl font-normal text-zinc-900">RnB</span>
+          <span className="text-2xl font-normal text-zinc-900">{genre}</span>
         </div>
         <div className="flex flex-col gap-1">
-          <span className="text-[10px] tracking-widest text-zinc-400 uppercase">KEY</span>
-          <span className="text-2xl font-normal text-zinc-900">Fmaj</span>
+          <span className="text-[10px] tracking-widest text-zinc-400 uppercase">TIER</span>
+          <span className="text-xl md:text-2xl font-normal text-zinc-900 leading-tight">{tier}</span>
         </div>
       </motion.div>
     </motion.div>
@@ -131,11 +137,17 @@ function FadingFeature({ label, value, step }: { label: string; value: string; s
 
 export default function UploadStatistics({
   introDuration = 4000,
-  featureDuration = 3000
+  featureDuration = 3000,
+  analysisData
 }: UploadStatisticsProps) {
   const [step, setStep] = useState(0);
 
-  const features = [
+  const subscores = analysisData?.subscores || {};
+  const features = analysisData ? [
+    { label: "Overall Score", value: `${analysisData.score || 0}%` },
+    { label: "Danceability", value: `${subscores.danceability || 0}%` },
+    { label: "Energy", value: `${subscores.energy || 0}%` },
+  ] : [
     { label: "Danceability", value: "85%" },
     { label: "Energy", value: "92%" },
     { label: "Loudness", value: "-4.2 dB" }
@@ -191,7 +203,7 @@ export default function UploadStatistics({
         <AnimatePresence>
 
           {/* Phase 1 & 2: Initial Sequence */}
-          {step < 3 && <TitleAndStats step={step} />}
+          {step < 3 && <TitleAndStats step={step} data={analysisData} />}
 
           {/* Phase 3, 4, & 5: Fading Features */}
           {step >= 3 && step <= 5 && (

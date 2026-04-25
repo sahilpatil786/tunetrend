@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { ArrowUpFromLine, KeyboardMusic, Check } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 
 interface HomePageProps {
-  onUpload: () => void;
+  onUpload: (data?: any) => void;
 }
 
 function ActionBtn({ onClick, text, icon: Icon, variant = "outline" }: { onClick: () => void; text: string; icon?: any; variant?: "outline" | "primary" }) {
@@ -124,6 +124,29 @@ export function HomePage({ onUpload }: HomePageProps) {
   const [activeSpacer, setActiveSpacer] = useState<"top" | "bottom" | null>(null);
   const [popupData, setPopupData] = useState({ x: 50, y: 50, message: "", opacity: 0.5, isImage: false });
   const [hasUploaded, setHasUploaded] = useState(false);
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      setSelectedFile(file);
+      setHasUploaded(true);
+      setError(null);
+    }
+  };
+
+  const handleConfirmUpload = () => {
+    if (selectedFile) {
+      onUpload(selectedFile);
+    }
+  };
 
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
@@ -176,17 +199,31 @@ export function HomePage({ onUpload }: HomePageProps) {
       </header>
       <Spacer isActive={activeSpacer === "top"} popupData={popupData} />
 
-      <div className="flex flex-col gap-4 z-10 relative">
+      <div className="flex flex-col gap-4 z-10 relative items-center">
+        <input 
+          type="file" 
+          ref={fileInputRef} 
+          onChange={handleFileChange} 
+          accept=".wav,.mp3" 
+          className="hidden" 
+        />
         {!hasUploaded ? (
-          <ActionBtn onClick={() => setHasUploaded(true)} text="UPLOAD" icon={ArrowUpFromLine} />
+          <ActionBtn onClick={handleFileClick} text="UPLOAD" icon={ArrowUpFromLine} />
         ) : (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className="flex flex-col gap-4"
+            className="flex flex-col gap-4 items-center"
           >
-            <ActionBtn onClick={() => setHasUploaded(true)} text="REUPLOAD" icon={ArrowUpFromLine} />
-            <ActionBtn onClick={onUpload} text=" " icon={Check} variant="primary" />
+            {selectedFile && <p className="text-sm font-light text-zinc-600">{selectedFile.name}</p>}
+            <ActionBtn onClick={handleFileClick} text="REUPLOAD" icon={ArrowUpFromLine} />
+            <ActionBtn 
+              onClick={handleConfirmUpload} 
+              text="CONFIRM" 
+              icon={Check} 
+              variant="primary" 
+            />
+            {error && <p className="text-red-500 text-xs">{error}</p>}
           </motion.div>
         )}
       </div>

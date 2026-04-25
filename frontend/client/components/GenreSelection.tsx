@@ -34,7 +34,7 @@ const genres = [
 ];
 
 interface GenreSelectionProps {
-  onComplete: () => void;
+  onComplete: (genre: string) => void;
 }
 
 export default function GenreSelection({ onComplete }: GenreSelectionProps) {
@@ -107,7 +107,7 @@ export default function GenreSelection({ onComplete }: GenreSelectionProps) {
                   CANCEL
                 </button>
                 <button
-                  onClick={onComplete}
+                  onClick={() => onComplete(selectedGenre)}
                   className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 transition-colors tracking-widest text-sm font-medium"
                 >
                   CONFIRM
