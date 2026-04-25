@@ -152,12 +152,21 @@ export default function Home() {
   useEffect(() => {
     // When stats starts, we know we have exactly 13 seconds until ResultPage.
     // We jump to (hookTime - 13) so the drop hits exactly when ResultPage renders.
-    if (appState === "stats" && audioRef.current && hookTimeRef.current && !hasJumpedRef.current) {
+    if (appState === "stats" && audioRef.current && hookTimeRef.current !== null && !hasJumpedRef.current) {
       hasJumpedRef.current = true;
       const audio = audioRef.current;
+      
+      // We want to jump to 13 seconds before the hook, but if the hook is very early in the song
+      // (e.g. at 5 seconds), this would result in a negative time and force it back to 0:00 (a restart).
       const targetTime = Math.max(0, hookTimeRef.current - 13);
       
-      // Quick crossfade to mask the jump
+      // Prevent ugly rewinding: If the target time is actually *behind* where we currently are
+      // (meaning the user has already listened past the target buildup point), just let it keep playing naturally.
+      if (targetTime <= audio.currentTime) {
+         return; 
+      }
+      
+      // Quick crossfade to mask the forward jump
       let vol = audio.volume;
       const fadeOut = setInterval(() => {
         vol -= 0.05;
@@ -210,7 +219,9 @@ export default function Home() {
           if (selectedFile) formData.append("file", selectedFile);
           formData.append("genre", genre.toLowerCase());
 
-          fetch("/api/analyze", {
+          const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5001";
+
+          fetch(`${backendUrl}/analyze`, {
             method: "POST",
             body: formData,
           })
