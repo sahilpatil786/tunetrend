@@ -1,0 +1,122 @@
+import React, { useState } from "react";
+import { KeyboardMusic } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+
+function GithubIcon() {
+  return (
+    <a
+      href="https://github.com/AI-Mentorship-S26/tunetrend/tree/main"
+      target="_blank"
+      className="text-zinc-800 hover:text-zinc-500 transition-colors mt-2"
+    >
+      <svg
+        width="28"
+        height="28"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+      </svg>
+    </a>
+  );
+}
+
+const genres = [
+  { name: "Electronic", image: "/genre_images/electronic.jpg" },
+  { name: "Hip Hop", image: "/genre_images/hip_hop.jpg" },
+  { name: "Pop", image: "/genre_images/pop.jpg" },
+  { name: "R&B", image: "/genre_images/rnb.jpg" },
+  { name: "Custom", image: "/genre_images/custom.jpg" }
+];
+
+interface GenreSelectionProps {
+  onComplete: () => void;
+}
+
+export default function GenreSelection({ onComplete }: GenreSelectionProps) {
+  const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
+
+  return (
+    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-12 px-64 py-12">
+      <header className="w-full flex justify-between items-center text-zinc-800/90 shrink-0">
+        <div className="flex flex-row gap-3 items-center">
+          <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
+          <KeyboardMusic size={32} />
+        </div>
+        <GithubIcon />
+      </header>
+      
+      <div className="w-full flex flex-col gap-8">
+        <h2 className="text-2xl md:text-3xl font-light text-zinc-800 tracking-wide uppercase">Select Genre</h2>
+        
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 w-full">
+          {genres.map((genre) => (
+            <motion.div
+              key={genre.name}
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              onClick={() => setSelectedGenre(genre.name)}
+              className="relative aspect-square rounded-2xl overflow-hidden cursor-pointer group shadow-sm hover:shadow-md transition-shadow bg-zinc-100"
+            >
+              <img 
+                src={genre.image} 
+                alt={genre.name} 
+                className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+              />
+              {/* Subtle gradient overlay to ensure text readability */}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent opacity-90 transition-opacity duration-500 group-hover:opacity-100" />
+              <div className="absolute bottom-6 left-6">
+                <span className="text-white text-2xl font-light tracking-widest uppercase">
+                  {genre.name}
+                </span>
+              </div>
+            </motion.div>
+          ))}
+        </div>
+      </div>
+
+      <AnimatePresence>
+        {selectedGenre && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-white p-8 md:p-12 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full mx-4"
+            >
+              <h3 className="text-2xl font-light text-zinc-800 tracking-wide text-center">
+                Confirm <span className="font-medium">{selectedGenre}</span>?
+              </h3>
+              <p className="text-zinc-500 text-center font-light text-sm">
+                Are you sure you want to proceed with this genre for analysis?
+              </p>
+              <div className="flex w-full gap-4 mt-2">
+                <button
+                  onClick={() => setSelectedGenre(null)}
+                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-colors tracking-widest text-sm font-medium"
+                >
+                  CANCEL
+                </button>
+                <button
+                  onClick={onComplete}
+                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 transition-colors tracking-widest text-sm font-medium"
+                >
+                  CONFIRM
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}

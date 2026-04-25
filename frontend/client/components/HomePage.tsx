@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import { ArrowUpFromLine, KeyboardMusic, Check } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
+
 interface HomePageProps {
   onUpload: () => void;
 }
@@ -24,6 +25,27 @@ function ActionBtn({ onClick, text, icon: Icon, variant = "outline" }: { onClick
       {text}
     </button>
   );
+}
+
+function GithubIcon() {
+  return <a
+    href="https://github.com/AI-Mentorship-S26/tunetrend/tree/main"
+    target="_blank"
+    className="text-zinc-800 hover:text-zinc-500 transition-colors mt-2"
+  >
+    <svg
+      width="28"
+      height="28"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
+    </svg>
+  </a>
 }
 
 const POPUP_MESSAGES = [
@@ -58,27 +80,6 @@ function PopUpText({ x, y, message, opacity }: { x: number; y: number; message: 
   );
 }
 
-function GithubIcon() {
-  return <a
-    href="https://github.com/AI-Mentorship-S26/tunetrend/tree/main"
-    target="_blank"
-    className="text-zinc-800 hover:text-zinc-500 transition-colors mt-2"
-  >
-    <svg
-      width="28"
-      height="28"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    >
-      <path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path>
-    </svg>
-  </a>
-}
-
 function Spacer({
   isActive,
   popupData
@@ -87,7 +88,7 @@ function Spacer({
   popupData: { x: number; y: number; message: string; opacity: number; isImage?: boolean };
 }) {
   return (
-    <div className="w-full h-full grow relative pointer-events-none">
+    <div className="w-full h-full grow relative pointer-events-none z-0">
       <AnimatePresence>
         {isActive && (
           popupData.isImage ? (
@@ -166,7 +167,7 @@ export function HomePage({ onUpload }: HomePageProps) {
 
   return (
     <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-center gap-12 px-64 py-12">
-      <header className="w-full flex justify-between items-center text-zinc-800/90">
+      <header className="w-full flex justify-between items-center text-zinc-800/90 z-10 relative">
         <div className="flex flex-row gap-3 items-center">
           <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
           <KeyboardMusic size={32} />
@@ -175,7 +176,7 @@ export function HomePage({ onUpload }: HomePageProps) {
       </header>
       <Spacer isActive={activeSpacer === "top"} popupData={popupData} />
 
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-4 z-10 relative">
         {!hasUploaded ? (
           <ActionBtn onClick={() => setHasUploaded(true)} text="UPLOAD" icon={ArrowUpFromLine} />
         ) : (
