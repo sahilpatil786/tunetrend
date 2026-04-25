@@ -74,19 +74,19 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
       <div className="w-full flex justify-between items-center -my-4">
         <button 
           onClick={onBack}
-          className="bg-black text-white p-3 rounded-2xl hover:bg-zinc-800 transition-colors flex items-center justify-center w-12 h-12"
+          className="h-[44px] w-[44px] bg-black text-white rounded-[14px] hover:bg-zinc-800 transition-colors flex items-center justify-center shrink-0"
         >
-          <ArrowLeft size={20} />
+          <ArrowLeft size={18} />
         </button>
         <button 
           onClick={() => setIsSearchOpen(true)}
-          className="flex items-center gap-3 bg-white border border-zinc-200 rounded-full px-4 py-3 shadow-sm hover:border-zinc-300 transition-all text-zinc-500 w-64 justify-between"
+          className="h-[44px] w-64 px-4 bg-white border border-zinc-200/80 rounded-full shadow-sm hover:shadow-md hover:border-zinc-300 transition-all flex items-center justify-between text-zinc-500 shrink-0 group"
         >
           <div className="flex items-center gap-2">
-            <Search size={18} />
-            <span className="text-sm">Search genre...</span>
+            <Search size={16} className="text-zinc-400 group-hover:text-zinc-500 transition-colors" />
+            <span className="text-sm font-light">Search genre...</span>
           </div>
-          <div className="bg-black text-white text-[10px] font-medium px-2 py-1 rounded-md flex items-center gap-1">
+          <div className="bg-black text-white text-[10px] font-medium px-1.5 py-0.5 rounded-md flex items-center gap-1">
             <Command size={10} />
             <span>K</span>
           </div>

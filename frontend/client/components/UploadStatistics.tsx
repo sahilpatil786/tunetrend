@@ -59,6 +59,7 @@ interface UploadStatisticsProps {
   introDuration?: number; // How long the Title + Basic Stats are shown combined
   featureDuration?: number; // How long each individual feature is shown
   analysisData?: any; // Data from backend
+  onComplete?: () => void;
 }
 
 // --- SUB-COMPONENTS FOR CLEANER ABSTRACTION ---
@@ -138,7 +139,8 @@ function FadingFeature({ label, value, step }: { label: string; value: string; s
 export default function UploadStatistics({
   introDuration = 4000,
   featureDuration = 3000,
-  analysisData
+  analysisData,
+  onComplete
 }: UploadStatisticsProps) {
   const [step, setStep] = useState(0);
 
@@ -167,14 +169,20 @@ export default function UploadStatistics({
     // Phase 5: Show Feature 3 (Loudness)
     const timer5 = setTimeout(() => setStep(5), introDuration + featureDuration * 2);
 
+    // Phase 6: Transition to final ResultPage
+    const timer6 = setTimeout(() => {
+      if (onComplete) onComplete();
+    }, introDuration + featureDuration * 3);
+
     return () => {
       clearTimeout(timer1);
       clearTimeout(timer2);
       clearTimeout(timer3);
       clearTimeout(timer4);
       clearTimeout(timer5);
+      clearTimeout(timer6);
     };
-  }, [introDuration, featureDuration]);
+  }, [introDuration, featureDuration, onComplete]);
 
   return (
     <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-between px-64 py-12">
