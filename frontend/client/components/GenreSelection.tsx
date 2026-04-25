@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { KeyboardMusic } from "lucide-react";
+import { KeyboardMusic, ArrowLeft, Search, Command, X } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
 function GithubIcon() {
@@ -35,10 +35,31 @@ const genres = [
 
 interface GenreSelectionProps {
   onComplete: (genre: string) => void;
+  onBack: () => void;
 }
 
-export default function GenreSelection({ onComplete }: GenreSelectionProps) {
+export default function GenreSelection({ onComplete, onBack }: GenreSelectionProps) {
   const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const searchInputRef = React.useRef<HTMLInputElement>(null);
+
+  React.useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+        e.preventDefault();
+        setIsSearchOpen(true);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  React.useEffect(() => {
+    if (isSearchOpen && searchInputRef.current) {
+      searchInputRef.current.focus();
+    }
+  }, [isSearchOpen]);
 
   return (
     <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-12 px-64 py-12">
@@ -49,6 +70,28 @@ export default function GenreSelection({ onComplete }: GenreSelectionProps) {
         </div>
         <GithubIcon />
       </header>
+      
+      <div className="w-full flex justify-between items-center -my-4">
+        <button 
+          onClick={onBack}
+          className="bg-black text-white p-3 rounded-2xl hover:bg-zinc-800 transition-colors flex items-center justify-center w-12 h-12"
+        >
+          <ArrowLeft size={20} />
+        </button>
+        <button 
+          onClick={() => setIsSearchOpen(true)}
+          className="flex items-center gap-3 bg-white border border-zinc-200 rounded-full px-4 py-3 shadow-sm hover:border-zinc-300 transition-all text-zinc-500 w-64 justify-between"
+        >
+          <div className="flex items-center gap-2">
+            <Search size={18} />
+            <span className="text-sm">Search genre...</span>
+          </div>
+          <div className="bg-black text-white text-[10px] font-medium px-2 py-1 rounded-md flex items-center gap-1">
+            <Command size={10} />
+            <span>K</span>
+          </div>
+        </button>
+      </div>
       
       <div className="w-full flex flex-col gap-8">
         <h2 className="text-2xl md:text-3xl font-light text-zinc-800 tracking-wide uppercase">Select Genre</h2>
@@ -112,6 +155,57 @@ export default function GenreSelection({ onComplete }: GenreSelectionProps) {
                 >
                   CONFIRM
                 </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+        {isSearchOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-start justify-center pt-[20vh] bg-black/40 backdrop-blur-sm"
+            onClick={() => setIsSearchOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: -20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: -20 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white rounded-3xl shadow-2xl flex flex-col w-full max-w-lg mx-4 overflow-hidden"
+            >
+              <div className="flex items-center border-b border-zinc-100 p-4">
+                <Search size={20} className="text-zinc-400 mr-3" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  placeholder="Type a genre..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="flex-1 outline-none text-lg bg-transparent text-zinc-800 placeholder:text-zinc-300"
+                />
+                <button onClick={() => setIsSearchOpen(false)} className="text-zinc-400 hover:text-zinc-800 transition-colors">
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="max-h-[60vh] overflow-y-auto p-2">
+                {genres.filter(g => g.name.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 ? (
+                  <div className="p-8 text-center text-zinc-400 text-sm">No genres found.</div>
+                ) : (
+                  genres.filter(g => g.name.toLowerCase().includes(searchQuery.toLowerCase())).map(genre => (
+                    <button
+                      key={genre.name}
+                      onClick={() => {
+                        setIsSearchOpen(false);
+                        setSelectedGenre(genre.name);
+                      }}
+                      className="w-full flex items-center gap-4 p-3 hover:bg-zinc-50 rounded-2xl transition-colors text-left"
+                    >
+                      <img src={genre.image} alt={genre.name} className="w-10 h-10 rounded-xl object-cover" />
+                      <span className="text-zinc-800 font-medium">{genre.name}</span>
+                    </button>
+                  ))
+                )}
               </div>
             </motion.div>
           </motion.div>
