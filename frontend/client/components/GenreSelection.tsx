@@ -67,7 +67,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
   }, [isSearchOpen]);
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-12 px-64 py-12">
+    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-12 px-8 md:px-32 lg:px-64 py-12">
       <header className="w-full flex justify-between items-center text-zinc-800/90 shrink-0">
         <div className="flex flex-row gap-3 items-center">
           <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
@@ -101,14 +101,14 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
       <div className="w-full flex flex-col gap-8">
         <h2 className="text-2xl md:text-3xl font-light text-zinc-800 tracking-wide uppercase">Select Genre</h2>
         
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6 w-full">
+        <div className="flex flex-col md:grid md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 w-full">
           {genres.map((genre) => (
             <motion.div
               key={genre.name}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => setSelectedGenre(genre.name)}
-              className="relative aspect-square rounded-2xl overflow-hidden cursor-pointer group shadow-sm hover:shadow-md transition-shadow bg-zinc-100"
+              className="relative w-full h-32 md:h-auto md:aspect-square rounded-2xl overflow-hidden cursor-pointer group shadow-sm hover:shadow-md transition-shadow bg-zinc-100"
             >
               <img 
                 src={genre.image} 

@@ -189,7 +189,7 @@ export function HomePage({ onUpload }: HomePageProps) {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-center gap-12 px-64 py-12">
+    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-center gap-12 px-8 md:px-32 lg:px-64 py-12">
       <header className="w-full flex justify-between items-center text-zinc-800/90 z-10 relative">
         <div className="flex flex-row gap-3 items-center">
           <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>

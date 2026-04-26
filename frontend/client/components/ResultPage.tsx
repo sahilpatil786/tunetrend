@@ -39,7 +39,7 @@ export default function ResultPage({ analysisData, onBack }: ResultPageProps) {
   const topFeatures = analysisData?.top_features ?? [];
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-8 px-8 md:px-32 lg:px-64 py-12">
+    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-8 px-8 md:px-32 lg:px-64 py-12 relative z-10">
       <header className="w-full flex justify-between items-center text-zinc-800/90 shrink-0">
         <div className="flex flex-row gap-3 items-center">
           <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
@@ -65,7 +65,6 @@ export default function ResultPage({ analysisData, onBack }: ResultPageProps) {
       >
         {/* SCORE SECTION */}
         <div className="flex flex-col items-center justify-center border border-zinc-200 rounded-3xl p-12 bg-zinc-50/50 shadow-sm relative overflow-hidden">
-          <div className="absolute top-0 w-full h-1 bg-gradient-to-r from-purple-500 via-pink-500 to-orange-400" />
           <span className="text-sm tracking-widest text-zinc-500 uppercase font-light">Mainstream Probability</span>
           <span className="text-8xl md:text-9xl font-extralight text-zinc-900 my-4">
             {score}<span className="text-4xl text-zinc-400 ml-2">%</span>
@@ -80,12 +79,25 @@ export default function ResultPage({ analysisData, onBack }: ResultPageProps) {
             {Object.entries(subscores).map(([key, value]) => {
               // Convert keys like 'vocal_presence' to 'Vocal Presence'
               const label = key.replace(/_/g, ' ');
+              const val = Math.round(value as number);
               return (
-                <div key={key} className="bg-white border border-zinc-200 p-6 rounded-2xl flex flex-col gap-2 shadow-sm hover:shadow-md transition-shadow">
+                <div key={key} className="bg-white border border-zinc-200 p-6 rounded-2xl flex flex-col gap-3 shadow-sm hover:shadow-md transition-shadow">
                   <span className="text-xs tracking-widest text-zinc-400 uppercase">{label}</span>
-                  <span className="text-3xl font-light text-zinc-800">
-                    {Math.round(value as number)}<span className="text-sm text-zinc-400 ml-1">/100</span>
-                  </span>
+                  <div className="flex items-end gap-1">
+                    <span className="text-3xl font-light text-zinc-800 leading-none">
+                      {val}
+                    </span>
+                    <span className="text-sm text-zinc-400 mb-0.5">/100</span>
+                  </div>
+                  {/* Minimalist Progress Bar */}
+                  <div className="w-full h-1.5 bg-zinc-100 rounded-full overflow-hidden mt-2">
+                    <motion.div 
+                      initial={{ width: 0 }}
+                      animate={{ width: `${val}%` }}
+                      transition={{ duration: 1.5, delay: 0.2, ease: "easeOut" }}
+                      className="h-full bg-zinc-800 rounded-full"
+                    />
+                  </div>
                 </div>
               );
             })}

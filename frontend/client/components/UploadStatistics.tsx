@@ -8,33 +8,52 @@ import * as THREE from "three";
 
 // 3D Rhythm Ball Component removed
 
-// Dynamically fetched 3D Genre Model from S3
-function GenreModel({ url }: { url: string }) {
-  const { scene, animations } = useGLTF(url);
-  const { actions, names } = useAnimations(animations, scene);
-  const meshRef = React.useRef<THREE.Group>(null!);
+// Real-time audio visualizer bubble
+export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
+  const meshRef = React.useRef<THREE.Mesh>(null!);
+  const materialRef = React.useRef<any>(null!);
 
-  useEffect(() => {
-    // Automatically play all embedded animations the 3D model comes with
-    names.forEach((name) => {
-      actions[name]?.reset().fadeIn(0.5).play();
-    });
-  }, [actions, names]);
+  const dataArray = React.useMemo(() => analyser ? new Uint8Array(analyser.frequencyBinCount) : null, [analyser]);
 
-  // Rotation removed as requested
+  useFrame((state, delta) => {
+    if (analyser && dataArray && meshRef.current && materialRef.current) {
+      analyser.getByteFrequencyData(dataArray);
+
+      // Get bass frequencies (roughly first few bins)
+      let bass = 0;
+      for (let i = 0; i < 4; i++) bass += dataArray[i];
+      bass = bass / (4 * 255); // Normalize 0 to 1
+
+      // Interpolate scale and distortion based on bass
+      // Base scale matches LoadingScreen (1.2), bounce is kept small (0.2)
+      const targetScale = .8 + (bass * 0.4);
+      meshRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.2);
+
+      materialRef.current.distort = THREE.MathUtils.lerp(materialRef.current.distort, 0.3 + (bass * 0.4), 0.2);
+      // Drastically reduce the rotation speed multiplier
+      materialRef.current.speed = THREE.MathUtils.lerp(materialRef.current.speed, 0.4 + (bass * 0.4), 0.2);
+    }
+  });
 
   return (
     <>
-      <ambientLight intensity={0.6} />
-      <directionalLight position={[5, 5, 5]} intensity={10} color="#ffffff" />
-      <directionalLight position={[-5, 5, -5]} intensity={5} color="#FD1D1D" />
+      <ambientLight intensity={1.2} />
+      <directionalLight position={[5, 10, 5]} intensity={2} color="#ffffff" />
+      <directionalLight position={[-5, -10, -5]} intensity={1} color="#a1a1aa" />
 
-      <group ref={meshRef}>
-        {/* Scaled down significantly from 2.5 to 0.8 so it doesn't overwhelm the screen */}
-        <primitive object={scene} scale={4.5} position={[0, -1.5, 0]} />
-      </group>
+      <mesh ref={meshRef} position={[0, -0.5, 0]}>
+        <sphereGeometry args={[1, 64, 64]} />
+        <MeshDistortMaterial
+          ref={materialRef}
+          color="#ffffff"
+          roughness={0.1}
+          metalness={0.4}
+          distort={0.4}
+          speed={0.5}
+        />
+      </mesh>
 
-      <ContactShadows position={[0, -2.5, 0]} opacity={0.3} scale={10} blur={2.5} far={4} />
+      <ContactShadows position={[0, -2.5, 0]} opacity={0.3} scale={4} blur={2.5} far={4} />
     </>
   );
 }
@@ -42,6 +61,7 @@ function GenreModel({ url }: { url: string }) {
 interface UploadStatisticsProps {
   duration?: number;
   analysisData?: any;
+  analyser?: AnalyserNode | null;
   onComplete?: () => void;
 }
 
@@ -59,7 +79,7 @@ function TitleAndStats({ step, data }: { step: number; data?: any }) {
       initial={{ opacity: 1 }}
       exit={{ opacity: 0, y: -20, filter: "blur(4px)" }}
       transition={{ duration: 1, ease: "easeInOut" }}
-      className="absolute w-full px-64"
+      className="absolute w-full px-8 md:px-32 lg:px-64"
     >
       <motion.div
         initial={{ opacity: 0, y: 20 }}
@@ -101,7 +121,7 @@ function FadingFeature({ label, value, step }: { label: string; value: string; s
       animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
       exit={{ opacity: 0, y: -15, filter: "blur(8px)" }}
       transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
-      className="absolute w-full px-64 flex flex-col gap-2"
+      className="absolute w-full px-8 md:px-32 lg:px-64 flex flex-col gap-2"
     >
       <span className="text-[10px] md:text-xs tracking-widest text-zinc-500 uppercase font-light text-2xl">
         {label}
@@ -113,29 +133,63 @@ function FadingFeature({ label, value, step }: { label: string; value: string; s
   );
 }
 
-// --- MAIN EXPORT ---
+const gradients = [
+  // Low intensity
+  "from-blue-300/10 via-purple-200/5",
+  "from-pink-300/10 via-rose-200/5",
+  "from-purple-300/10 via-fuchsia-200/5",
+  "from-red-300/10 via-orange-200/5",
+  "from-orange-300/10 via-amber-200/5",
+
+  // Medium intensity
+  "from-blue-400/20 via-indigo-300/10",
+  "from-pink-400/20 via-fuchsia-300/10",
+  "from-purple-400/20 via-violet-300/10",
+  "from-red-400/20 via-rose-300/10",
+  "from-orange-400/20 via-red-300/10",
+
+  // High intensity (but much more subtle now)
+  "from-blue-500/30 via-purple-400/15",
+  "from-pink-500/30 via-purple-400/15",
+  "from-purple-500/30 via-fuchsia-400/15",
+  "from-red-500/30 via-orange-400/15",
+  "from-orange-500/30 via-amber-400/15"
+];
 
 export default function UploadStatistics({
   duration = 8000,
   analysisData,
+  analyser,
   onComplete
 }: UploadStatisticsProps) {
   const [step, setStep] = useState(0);
+  const [colorIndex, setColorIndex] = useState(0);
+
+  // Set an initial random color on mount
+  useEffect(() => {
+    setColorIndex(Math.floor(Math.random() * gradients.length));
+  }, []);
+
+  // Cycle through colors to create a pulsing intensity/hue change
+  useEffect(() => {
+    if (step >= 1) {
+      const interval = setInterval(() => {
+        setColorIndex((prev) => (prev + 1) % gradients.length);
+      }, 3000); // Crossfade every 3 seconds
+      return () => clearInterval(interval);
+    }
+  }, [step]);
 
   const subscores = analysisData?.subscores || {};
   const features = analysisData ? [
-    { label: "Overall Score", value: `${analysisData.score || 0}%` },
-    { label: "Danceability", value: `${subscores.danceability || 0}%` },
-    { label: "Energy", value: `${subscores.energy || 0}%` },
+    { label: "Vocal Presence", value: `${Math.round(subscores.vocal_presence || 0)}%` },
+    { label: "Danceability", value: `${Math.round(subscores.danceability || 0)}%` },
+    { label: "Energy", value: `${Math.round(subscores.energy || 0)}%` },
   ] : [
+    { label: "Vocal Presence", value: "78%" },
     { label: "Danceability", value: "85%" },
-    { label: "Energy", value: "92%" },
-    { label: "Loudness", value: "-4.2 dB" }
+    { label: "Energy", value: "92%" }
   ];
-
-  const genreStr = (analysisData?.genre || "electronic").toLowerCase().replace(" ", "");
-  const baseUrl = process.env.NEXT_PUBLIC_S3_BASE_URL || "https://your-bucket-name.s3.amazonaws.com";
-  const modelUrl = `${baseUrl}/${genreStr}/${genreStr}4.glb`;
 
   useEffect(() => {
     const introDuration = duration * 0.4;
@@ -162,27 +216,30 @@ export default function UploadStatistics({
   }, [duration, onComplete]);
 
   return (
-    <div className="relative w-full h-screen bg-white text-white font-sans overflow-hidden">
+    <div className="relative w-full h-screen text-white font-sans overflow-hidden">
 
-      {/* 1. FULL SCREEN CANVAS (BACKGROUND) */}
+      {/* 2. BASE BLUR (Always there, just blurs) */}
       <motion.div
         initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 1.5 }}
-        className="absolute inset-0 z-0"
-      >
-        <Canvas camera={{ position: [0, 0, 5], fov: 60 }}>
-          <Suspense fallback={null}>
-            <GenreModel url={modelUrl} />
-          </Suspense>
-        </Canvas>
-      </motion.div>
-
-      {/* 2. SUBTLE BLUR OVERLAY FOR TEXT CONTRAST */}
-      <div
-        className="absolute bottom-0 w-full h-[60vh] bg-white/30 backdrop-blur-md z-0 pointer-events-none"
+        animate={{ opacity: step >= 1 ? 1 : 0 }}
+        transition={{ duration: 1, ease: "easeOut" }}
+        className="absolute bottom-0 w-full h-[60vh] backdrop-blur-md z-0 pointer-events-none"
         style={{ WebkitMaskImage: "linear-gradient(to top, black 40%, transparent)", maskImage: "linear-gradient(to top, black 40%, transparent)" }}
       />
+
+      {/* 2.5 COLOR OVERLAYS (Crossfading colors/intensities) */}
+      <div className="absolute bottom-0 w-full h-[60vh] z-0 pointer-events-none">
+        {gradients.map((gradientStr, i) => (
+          <motion.div
+            key={i}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: step >= 1 && colorIndex === i ? 1 : 0 }}
+            transition={{ duration: 2, ease: "easeInOut" }}
+            className={`absolute inset-0 bg-gradient-to-t ${gradientStr} to-transparent`}
+            style={{ WebkitMaskImage: "linear-gradient(to top, black 40%, transparent)", maskImage: "linear-gradient(to top, black 40%, transparent)" }}
+          />
+        ))}
+      </div>
 
       {/* 3. EXACT OVERLAY (FOREGROUND) */}
       <div className="absolute inset-0 z-10 pointer-events-none flex flex-col justify-end pb-24">
