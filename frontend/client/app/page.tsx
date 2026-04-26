@@ -15,6 +15,8 @@ export default function Home() {
   const hookTimeRef = useRef<number | null>(null);
   const hasJumpedRef = useRef(false);
 
+  const [uiDuration, setUiDuration] = useState(12000);
+
   // Initialize audio when entering loading state
   useEffect(() => {
     let isActive = true;
@@ -81,14 +83,22 @@ export default function Home() {
           }
           
           audioContext.close();
-          hookTimeRef.current = hookIndex * 0.5;
-          console.log(`Detected hook at ${hookTimeRef.current}s.`);
+          const detectedHookTime = hookIndex * 0.5;
+          hookTimeRef.current = detectedHookTime;
+          console.log(`Detected hook at ${detectedHookTime}s.`);
+
+          // Determine exactly how long the UI flow should take to perfectly hit the hook
+          // We prefer a 12 second buildup.
+          const targetUiDurationSeconds = Math.min(12, Math.max(3, detectedHookTime));
+          setUiDuration(targetUiDurationSeconds * 1000);
           
           if (!isActive) return;
 
           const url = URL.createObjectURL(selectedFile);
           const audio = new Audio(url);
-          audio.currentTime = 0; // Start playing from the very beginning
+          
+          // Seamless start: No jumping! We just start the audio exactly `targetUiDuration` seconds before the hook!
+          audio.currentTime = Math.max(0, detectedHookTime - targetUiDurationSeconds);
           audio.volume = 0;
           audio.loop = true;
           
@@ -116,6 +126,7 @@ export default function Home() {
           
           const url = URL.createObjectURL(selectedFile);
           const audio = new Audio(url);
+          audio.currentTime = 0;
           audio.volume = 0;
           audio.loop = true;
           audio.play().catch(e => console.error(e));
@@ -135,7 +146,6 @@ export default function Home() {
     }
 
     return () => {
-      // We only want to clean up if leaving the whole analysis flow
       if (appState === "home") {
         isActive = false;
         if (audioRef.current) {
@@ -148,60 +158,21 @@ export default function Home() {
     };
   }, [appState, selectedFile]);
 
-  // Handle state-based audio jumps/fades
+  // Give it a volume boost when the hook drops on ResultPage
   useEffect(() => {
-    // When stats starts, we know we have exactly 13 seconds until ResultPage.
-    // We jump to (hookTime - 13) so the drop hits exactly when ResultPage renders.
-    if (appState === "stats" && audioRef.current && hookTimeRef.current !== null && !hasJumpedRef.current) {
-      hasJumpedRef.current = true;
-      const audio = audioRef.current;
-      
-      // We want to jump to 13 seconds before the hook, but if the hook is very early in the song
-      // (e.g. at 5 seconds), this would result in a negative time and force it back to 0:00 (a restart).
-      const targetTime = Math.max(0, hookTimeRef.current - 13);
-      
-      // Prevent ugly rewinding: If the target time is actually *behind* where we currently are
-      // (meaning the user has already listened past the target buildup point), just let it keep playing naturally.
-      if (targetTime <= audio.currentTime) {
-         return; 
-      }
-      
-      // Quick crossfade to mask the forward jump
-      let vol = audio.volume;
-      const fadeOut = setInterval(() => {
-        vol -= 0.05;
-        if (vol <= 0) {
-          clearInterval(fadeOut);
-          audio.currentTime = targetTime;
-          
-          // Fade back in
-          const fadeIn = setInterval(() => {
-            vol += 0.05;
-            if (vol >= 0.4) {
-              clearInterval(fadeIn);
-              audio.volume = 0.4;
-            } else {
-              audio.volume = vol;
-            }
-          }, 50);
-        } else {
-          audio.volume = Math.max(0, vol);
-        }
-      }, 30);
-    }
-
-    // Give it a little volume boost when the hook drops on ResultPage
     if (appState === "result" && audioRef.current) {
       audioRef.current.volume = 0.5;
     }
   }, [appState]);
 
   if (appState === "loading") {
-    return <LoadingScreen onComplete={() => setAppState("stats")} />;
+    // 33.3% of total UI duration for Loading (~4 seconds if total is 12s)
+    return <LoadingScreen duration={uiDuration * 0.333} onComplete={() => setAppState("stats")} />;
   }
 
   if (appState === "stats") {
-    return <UploadStatistics introDuration={4000} featureDuration={3000} analysisData={analysisData} onComplete={() => setAppState("result")} />;
+    // 66.7% of total UI duration for Stats (~8 seconds if total is 12s)
+    return <UploadStatistics duration={uiDuration * 0.667} analysisData={analysisData} onComplete={() => setAppState("result")} />;
   }
 
   if (appState === "result") {

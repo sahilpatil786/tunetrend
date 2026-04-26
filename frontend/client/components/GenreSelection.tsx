@@ -40,6 +40,11 @@ interface GenreSelectionProps {
 
 export default function GenreSelection({ onComplete, onBack }: GenreSelectionProps) {
   const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
+  const [customGenreName, setCustomGenreName] = useState("");
+  const [customCsvFile, setCustomCsvFile] = useState<File | null>(null);
+  const [isTraining, setIsTraining] = useState(false);
+  const [trainError, setTrainError] = useState("");
+  
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -123,7 +128,104 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
       </div>
 
       <AnimatePresence>
-        {selectedGenre && (
+        {selectedGenre === "Custom" ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-white p-8 md:p-12 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-md w-full mx-4"
+            >
+              <h3 className="text-2xl font-light text-zinc-800 tracking-wide text-center">
+                Train <span className="font-medium">Custom Genre</span>
+              </h3>
+              
+              <div className="w-full flex flex-col gap-4 mt-2">
+                 <input 
+                   type="text" 
+                   placeholder="Enter genre name (e.g., synthwave)"
+                   value={customGenreName}
+                   onChange={(e) => setCustomGenreName(e.target.value)}
+                   className="w-full px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-800 outline-none focus:border-zinc-400 transition-colors placeholder:font-light"
+                 />
+                 
+                 <div className="relative w-full h-32 border-2 border-dashed border-zinc-200 rounded-xl flex flex-col items-center justify-center bg-zinc-50 hover:bg-zinc-100 transition-colors overflow-hidden">
+                   <input 
+                     type="file" 
+                     accept=".csv"
+                     onChange={(e) => setCustomCsvFile(e.target.files?.[0] || null)}
+                     className="absolute inset-0 opacity-0 cursor-pointer w-full h-full"
+                   />
+                   {customCsvFile ? (
+                     <div className="text-center px-4">
+                       <p className="text-zinc-800 font-medium truncate w-full">{customCsvFile.name}</p>
+                       <p className="text-zinc-400 text-xs mt-1 font-light">{(customCsvFile.size / 1024).toFixed(1)} KB</p>
+                     </div>
+                   ) : (
+                     <div className="text-center px-4 pointer-events-none">
+                       <p className="text-zinc-600 font-medium">Click or drag CSV dataset</p>
+                       <p className="text-zinc-400 text-xs mt-1 font-light">Must contain extracted audio features</p>
+                     </div>
+                   )}
+                 </div>
+                 {trainError && <p className="text-red-500 text-xs text-center">{trainError}</p>}
+              </div>
+
+              <div className="flex w-full gap-4 mt-2">
+                <button
+                  onClick={() => {
+                    setSelectedGenre(null);
+                    setCustomGenreName("");
+                    setCustomCsvFile(null);
+                    setTrainError("");
+                  }}
+                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-colors tracking-widest text-sm font-medium"
+                >
+                  CANCEL
+                </button>
+                <button
+                  onClick={() => {
+                    if (!customGenreName || !customCsvFile) return;
+                    setIsTraining(true);
+                    setTrainError("");
+                    const formData = new FormData();
+                    formData.append("genre", customGenreName);
+                    formData.append("file", customCsvFile);
+                    
+                    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5001";
+                    fetch(`${backendUrl}/admin/train`, {
+                      method: "POST",
+                      body: formData
+                    })
+                    .then(res => res.json())
+                    .then(data => {
+                      setIsTraining(false);
+                      if (data.error) {
+                        setTrainError(data.error);
+                      } else {
+                        // Success! Transition to analysis with the new genre
+                        onComplete(data.genre);
+                      }
+                    })
+                    .catch(err => {
+                      setIsTraining(false);
+                      setTrainError("Failed to connect to backend.");
+                    });
+                  }}
+                  disabled={!customGenreName || !customCsvFile || isTraining}
+                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition-colors tracking-widest text-sm font-medium"
+                >
+                  {isTraining ? "TRAINING..." : "TRAIN MODEL"}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        ) : selectedGenre ? (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -158,7 +260,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               </div>
             </motion.div>
           </motion.div>
-        )}
+        ) : null}
         {isSearchOpen && (
           <motion.div
             initial={{ opacity: 0 }}

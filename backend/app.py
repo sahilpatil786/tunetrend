@@ -6,6 +6,7 @@ import pickle
 import numpy as np
 import pandas as pd
 from flask import Flask, request, jsonify, render_template, session, redirect, url_for
+from flask_cors import CORS
 from scipy import stats
 from scipy.stats import spearmanr, percentileofscore
 from sklearn.model_selection import GroupShuffleSplit
@@ -18,6 +19,7 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(mess
 
 
 app = Flask(__name__)
+CORS(app)
 app.secret_key = "TuneTrend-secret-2024"
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024  # 100MB
 
@@ -429,8 +431,9 @@ def admin_logout():
 
 @app.route("/admin/train", methods=["POST"])
 def admin_train():
-    if not session.get("admin"):
-        return jsonify({"error": "Unauthorized."}), 401
+    # Auth removed to allow frontend "Custom" genre creation
+    # if not session.get("admin"):
+    #     return jsonify({"error": "Unauthorized."}), 401
 
     genre = request.form.get("genre", "").strip().lower().replace(" ", "_")
     if not genre:

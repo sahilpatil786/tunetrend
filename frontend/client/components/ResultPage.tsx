@@ -92,6 +92,42 @@ export default function ResultPage({ analysisData, onBack }: ResultPageProps) {
           </div>
         </div>
 
+        {/* HIGHLIGHTS */}
+        <div className="flex flex-col gap-6">
+          <h2 className="text-xl md:text-2xl font-light text-zinc-800 tracking-wide uppercase">Analysis Highlights</h2>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-white border border-zinc-200 p-6 rounded-2xl flex flex-col gap-4 shadow-sm hover:shadow-md transition-shadow">
+              <span className="text-xs tracking-widest text-zinc-400 uppercase">Strengths</span>
+              <ul className="flex flex-col gap-3">
+                {analysisData?.strengths?.map((item: string, i: number) => (
+                  <li key={i} className="text-zinc-800 font-light flex items-start gap-3">
+                    <span className="text-zinc-300 font-medium mt-0.5">+</span>
+                    {item}
+                  </li>
+                ))}
+                {(!analysisData?.strengths || analysisData.strengths.length === 0) && (
+                  <li className="text-zinc-400 font-light italic">No particular strengths identified.</li>
+                )}
+              </ul>
+            </div>
+            
+            <div className="bg-white border border-zinc-200 p-6 rounded-2xl flex flex-col gap-4 shadow-sm hover:shadow-md transition-shadow">
+              <span className="text-xs tracking-widest text-zinc-400 uppercase">Room for Improvement</span>
+              <ul className="flex flex-col gap-3">
+                {analysisData?.improvements?.map((item: string, i: number) => (
+                  <li key={i} className="text-zinc-800 font-light flex items-start gap-3">
+                    <span className="text-zinc-300 font-medium mt-0.5">-</span>
+                    {item}
+                  </li>
+                ))}
+                {(!analysisData?.improvements || analysisData.improvements.length === 0) && (
+                  <li className="text-zinc-400 font-light italic">No major improvements needed.</li>
+                )}
+              </ul>
+            </div>
+          </div>
+        </div>
+
         {/* DRIVERS TABLE */}
         <div className="flex flex-col gap-6 mb-12">
           <h2 className="text-xl md:text-2xl font-light text-zinc-800 tracking-wide uppercase">Key Drivers</h2>
