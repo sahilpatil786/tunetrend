@@ -11,46 +11,98 @@ import * as THREE from "three";
 // Real-time audio visualizer bubble
 export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
   const meshRef = React.useRef<THREE.Mesh>(null!);
-  const materialRef = React.useRef<React.ComponentRef<typeof MeshDistortMaterial>>(null);
+  type DistortMaterial = THREE.MeshPhysicalMaterial & {
+    distort: number;
+    speed?: number;
+  };
+  const materialRef = React.useRef<any>(null);
 
-  const dataArray = React.useMemo(() => analyser ? new Uint8Array(analyser.frequencyBinCount) : null, [analyser]);
+  const dataArray = React.useMemo(
+    () => (analyser ? new Uint8Array(analyser.frequencyBinCount) : null),
+    [analyser]
+  );
 
   useFrame(() => {
     if (analyser && dataArray && meshRef.current && materialRef.current) {
-      const material = materialRef.current as React.ComponentRef<typeof MeshDistortMaterial> & {
-        distort: number;
-        speed?: number;
-      };
+      const material = materialRef.current;
 
       analyser.getByteFrequencyData(dataArray);
 
-      // Get bass frequencies (roughly first few bins)
+      // --- BASS DETECTION ---
       let bass = 0;
       for (let i = 0; i < 4; i++) bass += dataArray[i];
-      bass = bass / (4 * 255); // Normalize 0 to 1
+      bass = bass / (4 * 255); // normalize 0–1
 
-      // Interpolate scale and distortion based on bass
-      // Base scale matches LoadingScreen (1.2), bounce is kept small (0.2)
-      const targetScale = .8 + (bass * 0.4);
-      meshRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.2);
+      // --- SCALE (same as before) ---
+      const targetScale = 0.8 + bass * 0.4;
+      meshRef.current.scale.lerp(
+        new THREE.Vector3(targetScale, targetScale, targetScale),
+        0.2
+      );
 
-      material.distort = THREE.MathUtils.lerp(material.distort, 0.3 + (bass * 0.4), 0.2);
-      // Drastically reduce the rotation speed multiplier
-      material.speed = THREE.MathUtils.lerp(material.speed ?? 0.5, 0.4 + (bass * 0.4), 0.2);
+      // --- DISTORTION ---
+      material.distort = THREE.MathUtils.lerp(
+        material.distort,
+        0.3 + bass * 0.4,
+        0.2
+      );
+
+      material.speed = THREE.MathUtils.lerp(
+        material.speed ?? 0.5,
+        0.4 + bass * 0.4,
+        0.2
+      );
+
+      // =========================
+      // 🎨 COLOR REACTIVITY
+      // =========================
+
+      // Bass → hue (blue → pink → red)
+      const hue = 220 - bass * 200;
+      const baseColor = new THREE.Color(`hsl(${hue}, 100%, 60%)`);
+
+      // Subtle shimmer using time
+      const time = performance.now() * 0.001;
+      const shimmer = new THREE.Color().setRGB(
+        0.5 + 0.5 * Math.sin(time + bass * 5),
+        0.5 + 0.5 * Math.sin(time + 2 + bass * 5),
+        0.5 + 0.5 * Math.sin(time + 4 + bass * 5)
+      );
+
+      // Blend base + shimmer
+      const finalColor = baseColor.clone().lerp(shimmer, 0.25);
+
+      material.color.lerp(finalColor, 0.15);
+
+      // =========================
+      // ✨ GLOW (EMISSIVE)
+      // =========================
+
+      material.emissive.lerp(finalColor, 0.1);
+
+      material.emissiveIntensity = THREE.MathUtils.lerp(
+        material.emissiveIntensity,
+        0.2 + bass * 1.5,
+        0.2
+      );
     }
   });
 
   return (
     <>
+      {/* Lighting */}
       <ambientLight intensity={1.2} />
       <directionalLight position={[5, 10, 5]} intensity={2} color="#ffffff" />
       <directionalLight position={[-5, -10, -5]} intensity={1} color="#a1a1aa" />
 
+      {/* Bubble */}
       <mesh ref={meshRef} position={[0, -0.5, 0]}>
         <sphereGeometry args={[1, 64, 64]} />
         <MeshDistortMaterial
           ref={materialRef}
           color="#ffffff"
+          emissive="#ffffff"
+          emissiveIntensity={0.2}
           roughness={0.1}
           metalness={0.4}
           distort={0.4}
@@ -58,7 +110,14 @@ export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
         />
       </mesh>
 
-      <ContactShadows position={[0, -2.5, 0]} opacity={0.3} scale={4} blur={2.5} far={4} />
+      {/* Shadow */}
+      <ContactShadows
+        position={[0, -2.5, 0]}
+        opacity={0.3}
+        scale={4}
+        blur={2.5}
+        far={4}
+      />
     </>
   );
 }
@@ -171,6 +230,7 @@ const gradients = [
 export default function UploadStatistics({
   duration = 8000,
   analysisData,
+  analyser,
   audioPreviewMessage,
   onComplete
 }: UploadStatisticsProps) {

@@ -5,6 +5,7 @@ import { Canvas } from "@react-three/fiber";
 import GenreSelection from "@/components/GenreSelection";
 import { HomePage } from "@/components/HomePage";
 import { LoadingScreen } from "@/components/LoadingScreen";
+import MusicWaveBackground from "@/components/MusicWaveBackground";
 import ResultPage from "@/components/ResultPage";
 import UploadStatistics, { RhythmBubble } from "@/components/UploadStatistics";
 
@@ -94,6 +95,22 @@ function createAudioElement(file: File, url: string) {
   });
 }
 
+function fadeOutAudio(audio: HTMLAudioElement, onDone?: () => void) {
+  let vol = audio.volume;
+  const interval = setInterval(() => {
+    vol -= 0.05;
+    if (vol <= 0) {
+      audio.volume = 0;
+      audio.pause();
+      clearInterval(interval);
+      onDone?.();
+    } else {
+      audio.volume = vol;
+    }
+  }, 50);
+  return interval;
+}
+
 export default function Home() {
   const [appState, setAppState] = useState<AppState>("home");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -112,29 +129,34 @@ export default function Home() {
     window.localStorage.removeItem("tunetrend-theme");
   }, []);
 
+  // Dedicated effect: fade out and clean up audio when returning to home or genre
+  useEffect(() => {
+    if (appState === "home" || appState === "genre") {
+      if (audioRef.current && !audioRef.current.paused) {
+        fadeOutAudio(audioRef.current, () => {
+          if (audioRef.current) {
+            audioRef.current.src = "";
+            audioRef.current = null;
+          }
+          if (audioContextRef.current) {
+            audioContextRef.current.close().catch(() => undefined);
+            audioContextRef.current = null;
+          }
+          if (objectUrlRef.current) {
+            URL.revokeObjectURL(objectUrlRef.current);
+            objectUrlRef.current = null;
+          }
+          setAnalyser(null);
+        });
+      }
+      setAudioPreview({ available: true, message: null });
+    }
+  }, [appState]);
+
   useEffect(() => {
     let isActive = true;
 
-    const resetAudioResources = () => {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.src = "";
-        audioRef.current = null;
-      }
-      if (audioContextRef.current) {
-        audioContextRef.current.close().catch(() => undefined);
-        audioContextRef.current = null;
-      }
-      if (objectUrlRef.current) {
-        URL.revokeObjectURL(objectUrlRef.current);
-        objectUrlRef.current = null;
-      }
-      setAnalyser(null);
-    };
-
     if (appState === "loading" && selectedFile) {
-      resetAudioResources();
-
       const startAudio = async () => {
         const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
 
@@ -251,7 +273,7 @@ export default function Home() {
             audioContextRef.current = activeCtx;
             const source = activeCtx.createMediaElementSource(audio);
             const nextAnalyser = activeCtx.createAnalyser();
-            nextAnalyser.fftSize = 64;
+            nextAnalyser.fftSize = 256;
             source.connect(nextAnalyser);
             nextAnalyser.connect(activeCtx.destination);
             setAnalyser(nextAnalyser);
@@ -275,10 +297,6 @@ export default function Home() {
 
     return () => {
       isActive = false;
-      if (appState === "home") {
-        resetAudioResources();
-        setAudioPreview({ available: true, message: null });
-      }
     };
   }, [appState, selectedFile]);
 
@@ -315,18 +333,22 @@ export default function Home() {
     }
 
     if (appState === "result" && audioRef.current && audioPreview.available) {
-      audioRef.current.volume = 0.5;
+      if (!audioRef.current.paused) {
+        audioRef.current.volume = 0.5;
+      }
     }
 
     return undefined;
   }, [appState, audioPreview.available]);
 
   const showBlob = appState === "loading" || appState === "stats";
+  const showWave = audioPreview.available && appState === "result";
 
   return (
     <main className="min-h-screen relative bg-white font-sans text-zinc-900 selection:bg-zinc-200">
+      {showWave && <MusicWaveBackground analyser={analyser} enabled={showWave} />}
       {showBlob && (
-        <div className="fixed inset-0 z-0 pointer-events-none">
+        <div className="fixed inset-0 z-[1] pointer-events-none">
           <Canvas camera={{ position: [0, 0, 5], fov: 60 }}>
             <ambientLight intensity={1.2} />
             <directionalLight position={[5, 10, 5]} intensity={2} color="#ffffff" />
@@ -347,7 +369,13 @@ export default function Home() {
             onComplete={() => setAppState("result")}
           />
         )}
-        {appState === "result" && <ResultPage analysisData={analysisData} onBack={() => setAppState("home")} />}
+        {appState === "result" && (
+          <ResultPage
+            analysisData={analysisData}
+            analyser={analyser}
+            onBack={() => setAppState("home")}
+          />
+        )}
         {appState === "genre" && (
           <GenreSelection
             onBack={() => setAppState("home")}
