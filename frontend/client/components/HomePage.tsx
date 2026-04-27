@@ -14,8 +14,8 @@ interface HomePageProps {
 function ActionBtn({ onClick, text, icon: Icon, variant = "outline" }: { onClick: () => void; text: string; icon?: LucideIcon; variant?: "outline" | "primary" }) {
   const baseStyle = "flex items-center justify-center gap-3 w-64 py-3 rounded-full transition-all font-medium tracking-widest text-sm shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_0_30px_-12px_rgba(24,24,27,0.42)]";
   const variants = {
-    outline: "border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 hover:border-zinc-300",
-    primary: "border border-zinc-800 bg-zinc-800 text-white hover:bg-zinc-700 hover:border-zinc-700"
+    outline: "border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 hover:border-zinc-300 dark:hover:border-zinc-600",
+    primary: "border border-zinc-800 dark:border-zinc-200 bg-zinc-800 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-700 dark:hover:bg-zinc-200 hover:border-zinc-700 dark:hover:border-zinc-300"
   };
 
   return (
@@ -33,7 +33,7 @@ function GithubIcon() {
   return <a
     href="https://github.com/AI-Mentorship-S26/tunetrend/tree/main"
     target="_blank"
-    className="mt-2 text-zinc-800 transition-all hover:text-zinc-500 hover:drop-shadow-[0_0_18px_rgba(24,24,27,0.28)]"
+    className="mt-2 text-zinc-800 dark:text-zinc-200 transition-all hover:text-zinc-500 dark:hover:text-zinc-400 hover:drop-shadow-[0_0_18px_rgba(24,24,27,0.28)]"
   >
     <svg
       width="28"
@@ -74,7 +74,7 @@ function PopUpText({ x, y, message, opacity }: { x: number; y: number; message: 
         animate={{ opacity: opacity, filter: "blur(0px)", y: 0 }}
         exit={{ opacity: 0, filter: "blur(4px)", y: -10 }}
         transition={{ duration: 1, ease: "easeInOut" }}
-        className="flex flex-col gap-1 whitespace-nowrap text-center text-[8px] font-light tracking-[0.2em] text-zinc-800 md:text-[10px]"
+        className="flex flex-col gap-1 whitespace-nowrap text-center text-[8px] font-light tracking-[0.2em] text-zinc-800 dark:text-zinc-200 md:text-[10px]"
       >
         <p>{message}</p>
         <p>{message}</p>
@@ -192,8 +192,8 @@ export function HomePage({ onUpload }: HomePageProps) {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-center gap-12 px-8 py-12 md:px-32 lg:px-64">
-      <header className="relative z-10 flex w-full items-center justify-between text-zinc-800/90">
+    <div className="min-h-screen bg-white dark:bg-zinc-950 text-black dark:text-white font-sans flex flex-col items-center justify-center gap-12 px-8 py-12 md:px-32 lg:px-64">
+      <header className="relative z-10 flex w-full items-center justify-between text-zinc-800/90 dark:text-zinc-100/90">
         <div className="flex flex-row gap-3 items-center">
           <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
           <KeyboardMusic size={32} />

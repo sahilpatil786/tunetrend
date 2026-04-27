@@ -8,7 +8,7 @@ function GithubIcon() {
     <a
       href="https://github.com/AI-Mentorship-S26/tunetrend/tree/main"
       target="_blank"
-      className="mt-2 text-zinc-800 hover:text-zinc-500 transition-colors"
+      className="mt-2 text-zinc-800 dark:text-zinc-200 hover:text-zinc-500 dark:hover:text-zinc-400 transition-colors"
     >
       <svg
         width="28"
@@ -42,6 +42,7 @@ const GENRE_IMAGE_MAP: Record<string, string> = {
   rb: "/genre_images/rnb.jpg",
   rnb: "/genre_images/rnb.jpg",
   rock: "/genre_images/rock_image.jpg",
+  rap: "/genre_images/rap.jpg",
   custom: "/genre_images/custom.jpg",
 };
 
@@ -168,8 +169,8 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
   };
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-12 px-8 py-12 md:px-32 lg:px-64">
-      <header className="w-full flex justify-between items-center text-zinc-800/90 shrink-0">
+    <div className="min-h-screen bg-white dark:bg-zinc-950 text-black dark:text-white font-sans flex flex-col items-center justify-start gap-12 px-8 py-12 md:px-32 lg:px-64">
+      <header className="w-full flex justify-between items-center text-zinc-800/90 dark:text-zinc-100/90 shrink-0">
         <div className="flex flex-row gap-3 items-center">
           <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
           <KeyboardMusic size={32} />
@@ -189,14 +190,14 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
           <button
             type="button"
             onClick={() => openPasswordPrompt("admin")}
-            className="flex h-[44px] items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 text-sm font-medium tracking-[0.16em] text-zinc-600 transition-all hover:border-zinc-300 hover:text-zinc-900 hover:shadow-[0_0_28px_-12px_rgba(24,24,27,0.4)]"
+            className="flex h-[44px] items-center gap-2 rounded-full border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 px-4 text-sm font-medium tracking-[0.16em] text-zinc-600 dark:text-zinc-300 transition-all hover:border-zinc-300 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100 hover:shadow-[0_0_28px_-12px_rgba(24,24,27,0.4)]"
           >
             <Shield size={16} />
             ADMIN
           </button>
           <button
             onClick={() => setIsSearchOpen(true)}
-            className="h-[44px] w-64 px-4 bg-white border border-zinc-200/80 rounded-full shadow-sm hover:shadow-[0_0_30px_-14px_rgba(24,24,27,0.4)] hover:border-zinc-300 transition-all flex items-center justify-between text-zinc-500 shrink-0 group"
+            className="h-[44px] w-64 px-4 bg-white dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-700 rounded-full shadow-sm hover:shadow-[0_0_30px_-14px_rgba(24,24,27,0.4)] hover:border-zinc-300 dark:hover:border-zinc-600 transition-all flex items-center justify-between text-zinc-500 dark:text-zinc-400 shrink-0 group"
           >
             <div className="flex items-center gap-2">
               <Search size={16} className="text-zinc-400 group-hover:text-zinc-500 transition-colors" />
@@ -211,7 +212,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
       </div>
 
       <div className="w-full flex flex-col gap-8">
-        <h2 className="text-2xl md:text-3xl font-light text-zinc-800 tracking-wide uppercase">Select Genre</h2>
+        <h2 className="text-2xl md:text-3xl font-light text-zinc-800 dark:text-zinc-100 tracking-wide uppercase">Select Genre</h2>
 
         <div className="flex flex-col md:grid md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 w-full">
           {visibleGenres.map((genre) => (
@@ -244,7 +245,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
           ))}
         </div>
         {trainedGenres.length === 0 && (
-          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4 text-sm font-light text-zinc-600">
+          <div className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-900 px-5 py-4 text-sm font-light text-zinc-600 dark:text-zinc-400">
             No trained genres are available yet. Train one with the Custom option to make it appear here.
           </div>
         )}
@@ -267,9 +268,9 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white p-8 md:p-12 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full mx-4"
+              className="bg-white dark:bg-zinc-900 p-8 md:p-12 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full mx-4"
             >
-              <h3 className="text-2xl font-light text-zinc-800 tracking-wide text-center">
+              <h3 className="text-2xl font-light text-zinc-800 dark:text-zinc-100 tracking-wide text-center">
                 Admin Access
               </h3>
               <div className="w-full flex flex-col gap-2">
@@ -278,7 +279,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                   placeholder="Enter password"
                   value={passwordInput}
                   onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-800 outline-none focus:border-zinc-400 transition-colors placeholder:font-light"
+                  className="w-full px-4 py-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors placeholder:font-light dark:placeholder:text-zinc-500"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
                       handlePasswordSubmit();
@@ -290,13 +291,13 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               <div className="flex w-full gap-4 mt-2">
                 <button
                   onClick={() => setShowPasswordPrompt(false)}
-                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-all hover:shadow-[0_0_24px_-12px_rgba(24,24,27,0.3)] tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all hover:shadow-[0_0_24px_-12px_rgba(24,24,27,0.3)] tracking-widest text-sm font-medium"
                 >
                   CANCEL
                 </button>
                 <button
                   onClick={handlePasswordSubmit}
-                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 transition-all hover:shadow-[0_0_28px_-10px_rgba(24,24,27,0.42)] tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full bg-zinc-800 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-700 dark:hover:bg-zinc-200 transition-all hover:shadow-[0_0_28px_-10px_rgba(24,24,27,0.42)] tracking-widest text-sm font-medium"
                 >
                   SUBMIT
                 </button>
@@ -314,14 +315,14 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white p-8 md:p-10 rounded-3xl shadow-2xl flex flex-col gap-6 max-w-2xl w-full mx-4"
+              className="bg-white dark:bg-zinc-900 p-8 md:p-10 rounded-3xl shadow-2xl flex flex-col gap-6 max-w-2xl w-full mx-4"
             >
               <div className="flex items-start justify-between gap-4">
                 <div>
-                  <h3 className="text-2xl font-light text-zinc-800 tracking-wide">
+                  <h3 className="text-2xl font-light text-zinc-800 dark:text-zinc-100 tracking-wide">
                     Admin Mode
                   </h3>
-                  <p className="mt-2 text-sm font-light text-zinc-500">
+                  <p className="mt-2 text-sm font-light text-zinc-500 dark:text-zinc-400">
                     Delete trained genre models from the current app state.
                   </p>
                 </div>
@@ -331,7 +332,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                     setShowAdminPanel(false);
                     setAdminError("");
                   }}
-                  className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900"
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 dark:border-zinc-700 text-zinc-500 dark:text-zinc-400 transition hover:border-zinc-300 dark:hover:border-zinc-600 hover:text-zinc-900 dark:hover:text-zinc-100"
                 >
                   <X size={18} />
                 </button>
@@ -339,18 +340,18 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
 
               <div className="flex flex-col gap-3 max-h-[52vh] overflow-y-auto">
                 {trainedGenres.length === 0 ? (
-                  <div className="rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4 text-sm font-light text-zinc-600">
+                  <div className="rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-5 py-4 text-sm font-light text-zinc-600 dark:text-zinc-400">
                     There are no trained models to delete yet.
                   </div>
                 ) : (
                   trainedGenres.map((genre) => (
                     <div
                       key={genre.slug}
-                      className="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4"
+                      className="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-5 py-4"
                     >
                       <div className="min-w-0">
-                        <p className="text-base font-medium text-zinc-900">{genre.name}</p>
-                        <p className="text-xs uppercase tracking-[0.18em] text-zinc-400">{genre.slug}</p>
+                        <p className="text-base font-medium text-zinc-900 dark:text-zinc-100">{genre.name}</p>
+                        <p className="text-xs uppercase tracking-[0.18em] text-zinc-400 dark:text-zinc-500">{genre.slug}</p>
                       </div>
                       <button
                         type="button"
@@ -406,9 +407,9 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white p-8 md:p-12 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-md w-full mx-4"
+              className="bg-white dark:bg-zinc-900 p-8 md:p-12 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-md w-full mx-4"
             >
-              <h3 className="text-2xl font-light text-zinc-800 tracking-wide text-center">
+              <h3 className="text-2xl font-light text-zinc-800 dark:text-zinc-100 tracking-wide text-center">
                 Train <span className="font-medium">Custom Genre</span>
               </h3>
 
@@ -418,10 +419,10 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                   placeholder="Enter genre name (e.g., synthwave)"
                   value={customGenreName}
                   onChange={(e) => setCustomGenreName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-800 outline-none focus:border-zinc-400 transition-colors placeholder:font-light"
+                  className="w-full px-4 py-3 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 text-zinc-800 dark:text-zinc-100 outline-none focus:border-zinc-400 dark:focus:border-zinc-500 transition-colors placeholder:font-light dark:placeholder:text-zinc-500"
                 />
 
-                <div className="relative w-full h-32 border-2 border-dashed border-zinc-200 rounded-xl flex flex-col items-center justify-center bg-zinc-50 hover:bg-zinc-100 transition-colors overflow-hidden">
+                <div className="relative w-full h-32 border-2 border-dashed border-zinc-200 dark:border-zinc-700 rounded-xl flex flex-col items-center justify-center bg-zinc-50 dark:bg-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-700 transition-colors overflow-hidden">
                   <input
                     type="file"
                     accept=".csv"
@@ -430,13 +431,13 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                   />
                   {customCsvFile ? (
                     <div className="text-center px-4">
-                      <p className="text-zinc-800 font-medium truncate w-full">{customCsvFile.name}</p>
-                      <p className="text-zinc-400 text-xs mt-1 font-light">{(customCsvFile.size / 1024).toFixed(1)} KB</p>
+                      <p className="text-zinc-800 dark:text-zinc-100 font-medium truncate w-full">{customCsvFile.name}</p>
+                      <p className="text-zinc-400 dark:text-zinc-500 text-xs mt-1 font-light">{(customCsvFile.size / 1024).toFixed(1)} KB</p>
                     </div>
                   ) : (
                     <div className="text-center px-4 pointer-events-none">
-                      <p className="text-zinc-600 font-medium">Click or drag CSV dataset</p>
-                      <p className="text-zinc-400 text-xs mt-1 font-light">Must contain extracted audio features</p>
+                      <p className="text-zinc-600 dark:text-zinc-300 font-medium">Click or drag CSV dataset</p>
+                      <p className="text-zinc-400 dark:text-zinc-500 text-xs mt-1 font-light">Must contain extracted audio features</p>
                     </div>
                   )}
                 </div>
@@ -451,7 +452,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                     setCustomCsvFile(null);
                     setTrainError("");
                   }}
-                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-all hover:shadow-[0_0_24px_-12px_rgba(24,24,27,0.3)] tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all hover:shadow-[0_0_24px_-12px_rgba(24,24,27,0.3)] tracking-widest text-sm font-medium"
                 >
                   CANCEL
                 </button>
@@ -494,7 +495,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                       });
                   }}
                   disabled={!customGenreName || !customCsvFile || isTraining}
-                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition-all hover:shadow-[0_0_28px_-10px_rgba(24,24,27,0.42)] tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full bg-zinc-800 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-700 dark:hover:bg-zinc-200 disabled:bg-zinc-300 dark:disabled:bg-zinc-700 disabled:cursor-not-allowed transition-all hover:shadow-[0_0_28px_-10px_rgba(24,24,27,0.42)] tracking-widest text-sm font-medium"
                 >
                   {isTraining ? "TRAINING..." : "TRAIN MODEL"}
                 </button>
@@ -512,24 +513,24 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="bg-white p-8 md:p-12 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full mx-4"
+              className="bg-white dark:bg-zinc-900 p-8 md:p-12 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full mx-4"
             >
-              <h3 className="text-2xl font-light text-zinc-800 tracking-wide text-center">
+              <h3 className="text-2xl font-light text-zinc-800 dark:text-zinc-100 tracking-wide text-center">
                 Confirm <span className="font-medium">{selectedGenre.name}</span>?
               </h3>
-              <p className="text-zinc-500 text-center font-light text-sm">
+              <p className="text-zinc-500 dark:text-zinc-400 text-center font-light text-sm">
                 Are you sure you want to proceed with this genre for analysis?
               </p>
               <div className="flex w-full gap-4 mt-2">
                 <button
                   onClick={() => setSelectedGenre(null)}
-                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-all hover:shadow-[0_0_24px_-12px_rgba(24,24,27,0.3)] tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full border border-zinc-200 dark:border-zinc-700 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-all hover:shadow-[0_0_24px_-12px_rgba(24,24,27,0.3)] tracking-widest text-sm font-medium"
                 >
                   CANCEL
                 </button>
                 <button
                   onClick={() => onComplete(selectedGenre.slug)}
-                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 transition-all hover:shadow-[0_0_28px_-10px_rgba(24,24,27,0.42)] tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full bg-zinc-800 dark:bg-zinc-100 text-white dark:text-zinc-900 hover:bg-zinc-700 dark:hover:bg-zinc-200 transition-all hover:shadow-[0_0_28px_-10px_rgba(24,24,27,0.42)] tracking-widest text-sm font-medium"
                 >
                   CONFIRM
                 </button>
@@ -550,9 +551,9 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: -20 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-3xl shadow-2xl flex flex-col w-full max-w-lg mx-4 overflow-hidden"
+              className="bg-white dark:bg-zinc-900 rounded-3xl shadow-2xl flex flex-col w-full max-w-lg mx-4 overflow-hidden"
             >
-              <div className="flex items-center border-b border-zinc-100 p-4">
+              <div className="flex items-center border-b border-zinc-100 dark:border-zinc-800 p-4">
                 <Search size={20} className="text-zinc-400 mr-3" />
                 <input
                   ref={searchInputRef}
@@ -560,7 +561,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                   placeholder="Type a genre..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="flex-1 outline-none text-lg bg-transparent text-zinc-800 placeholder:text-zinc-300"
+                  className="flex-1 outline-none text-lg bg-transparent text-zinc-800 dark:text-zinc-100 placeholder:text-zinc-300 dark:placeholder:text-zinc-600"
                 />
                 <button onClick={() => setIsSearchOpen(false)} className="text-zinc-400 hover:text-zinc-800 transition-colors">
                   <X size={20} />
@@ -568,7 +569,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               </div>
               <div className="max-h-[60vh] overflow-y-auto p-2">
                 {filteredGenres.length === 0 ? (
-                  <div className="p-8 text-center text-zinc-400 text-sm">No genres found.</div>
+                  <div className="p-8 text-center text-zinc-400 dark:text-zinc-500 text-sm">No genres found.</div>
                 ) : (
                   filteredGenres.map((genre) => (
                     <button
@@ -581,10 +582,10 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                           setSelectedGenre(genre);
                         }
                       }}
-                      className="w-full flex items-center gap-4 p-3 hover:bg-zinc-50 rounded-2xl transition-all hover:shadow-[0_0_24px_-14px_rgba(24,24,27,0.3)] text-left"
+                      className="w-full flex items-center gap-4 p-3 hover:bg-zinc-50 dark:hover:bg-zinc-800 rounded-2xl transition-all hover:shadow-[0_0_24px_-14px_rgba(24,24,27,0.3)] text-left"
                     >
                       <img src={genre.image} alt={genre.name} className="w-10 h-10 rounded-xl object-cover" />
-                      <span className="text-zinc-800 font-medium">{genre.name}</span>
+                      <span className="text-zinc-800 dark:text-zinc-100 font-medium">{genre.name}</span>
                     </button>
                   ))
                 )}

@@ -15,7 +15,7 @@ export function LoadingScreen({ onComplete, duration = 4000 }: LoadingScreenProp
   }, [onComplete, duration]);
 
   return (
-    <div className="min-h-screen text-black font-sans flex flex-col items-center justify-center relative overflow-hidden">
+    <div className="min-h-screen text-black dark:text-white font-sans flex flex-col items-center justify-center relative overflow-hidden">
 
 
       {/* SUBTLE TEXT */}

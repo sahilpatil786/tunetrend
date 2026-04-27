@@ -8,6 +8,7 @@ import { LoadingScreen } from "@/components/LoadingScreen";
 import MusicWaveBackground from "@/components/MusicWaveBackground";
 import ResultPage from "@/components/ResultPage";
 import UploadStatistics, { RhythmBubble } from "@/components/UploadStatistics";
+import { ThemeToggle } from "@/components/ThemeToggle";
 
 type AppState = "home" | "genre" | "loading" | "stats" | "result";
 
@@ -128,12 +129,6 @@ export default function Home() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const objectUrlRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    document.documentElement.classList.remove("dark");
-    document.documentElement.removeAttribute("data-theme");
-    window.localStorage.removeItem("tunetrend-theme");
-  }, []);
 
   // Dedicated effect: fade out and clean up audio when returning to home or genre
   useEffect(() => {
@@ -351,7 +346,8 @@ export default function Home() {
   const showWave = audioPreview.available && appState === "result";
 
   return (
-    <main className="min-h-screen relative bg-white font-sans text-zinc-900 selection:bg-zinc-200">
+    <main className="min-h-screen relative bg-white dark:bg-zinc-950 font-sans text-zinc-900 dark:text-zinc-100 selection:bg-zinc-200 dark:selection:bg-zinc-700">
+      <ThemeToggle />
       {showWave && <MusicWaveBackground analyser={analyser} enabled={showWave} />}
       {showBlob && (
         <div className="fixed inset-0 z-[1] pointer-events-none">
