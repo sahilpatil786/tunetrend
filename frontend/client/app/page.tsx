@@ -95,20 +95,26 @@ function createAudioElement(file: File, url: string) {
   });
 }
 
-function fadeOutAudio(audio: HTMLAudioElement, onDone?: () => void) {
-  let vol = audio.volume;
-  const interval = setInterval(() => {
-    vol -= 0.05;
-    if (vol <= 0) {
+function fadeOutAudio(audio: HTMLAudioElement, duration = 1200, onDone?: () => void) {
+  const startVol = audio.volume;
+  const startTime = performance.now();
+
+  const tick = () => {
+    const progress = Math.min((performance.now() - startTime) / duration, 1);
+    // ease-out-cubic: drops quickly then tapers to silence naturally
+    const eased = 1 - Math.pow(1 - progress, 3);
+    audio.volume = startVol * (1 - eased);
+
+    if (progress < 1) {
+      requestAnimationFrame(tick);
+    } else {
       audio.volume = 0;
       audio.pause();
-      clearInterval(interval);
       onDone?.();
-    } else {
-      audio.volume = vol;
     }
-  }, 50);
-  return interval;
+  };
+
+  requestAnimationFrame(tick);
 }
 
 export default function Home() {
@@ -133,7 +139,7 @@ export default function Home() {
   useEffect(() => {
     if (appState === "home" || appState === "genre") {
       if (audioRef.current && !audioRef.current.paused) {
-        fadeOutAudio(audioRef.current, () => {
+        fadeOutAudio(audioRef.current, 1200, () => {
           if (audioRef.current) {
             audioRef.current.src = "";
             audioRef.current = null;
@@ -373,6 +379,11 @@ export default function Home() {
           <ResultPage
             analysisData={analysisData}
             analyser={analyser}
+            onExitStart={() => {
+              if (audioRef.current && !audioRef.current.paused) {
+                fadeOutAudio(audioRef.current, 1200);
+              }
+            }}
             onBack={() => setAppState("home")}
           />
         )}

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { KeyboardMusic, ArrowLeft } from "lucide-react";
 import { motion } from "motion/react";
 import { TuneTrendInfo } from "@/components/TuneTrendInfo";
@@ -47,20 +47,33 @@ interface ResultPageProps {
     } | null;
   } | null;
   analyser?: AnalyserNode | null;
+  onExitStart?: () => void;
   onBack: () => void;
 }
 
-export default function ResultPage({ analysisData, analyser, onBack }: ResultPageProps) {
+export default function ResultPage({ analysisData, analyser, onExitStart, onBack }: ResultPageProps) {
+  const [exiting, setExiting] = useState(false);
   const score = analysisData?.score ?? 0;
   const tierDesc = analysisData?.tier_desc ?? "Analysis complete.";
   const subscores = analysisData?.subscores ?? {};
   const topFeatures = analysisData?.top_features ?? [];
   const closestMatch = analysisData?.closest_match;
 
+  const handleBack = () => {
+    onExitStart?.();
+    setExiting(true);
+  };
+
   return (
     <>
       <MusicWaveBackground analyser={analyser ?? null} enabled={true} />
-      <div className="min-h-screen text-black font-sans flex flex-col items-center justify-start gap-8 px-8 py-12 md:px-32 lg:px-64 relative z-10">        <header className="w-full flex justify-between items-center text-zinc-800/90 shrink-0">
+      <motion.div
+        animate={{ opacity: exiting ? 0 : 1 }}
+        transition={{ duration: 0.45, ease: "easeInOut" }}
+        onAnimationComplete={() => { if (exiting) onBack(); }}
+        className="min-h-screen text-black font-sans flex flex-col items-center justify-start gap-8 px-8 py-12 md:px-32 lg:px-64 relative z-10"
+      >
+        <header className="w-full flex justify-between items-center text-zinc-800/90 shrink-0">
           <div className="flex flex-row gap-3 items-center">
             <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
             <KeyboardMusic size={32} />
@@ -71,7 +84,7 @@ export default function ResultPage({ analysisData, analyser, onBack }: ResultPag
 
         <div className="w-full flex justify-start items-center -my-2">
           <button
-            onClick={onBack}
+            onClick={handleBack}
             className="h-[44px] w-[44px] bg-black text-white rounded-[14px] hover:bg-zinc-800 transition-all hover:shadow-[0_0_26px_-10px_rgba(24,24,27,0.45)] flex items-center justify-center shrink-0"
           >
             <ArrowLeft size={18} />
@@ -228,7 +241,7 @@ export default function ResultPage({ analysisData, analyser, onBack }: ResultPag
             </div>
           </div>
         </motion.div>
-      </div>
+      </motion.div>
     </>
   );
 }
