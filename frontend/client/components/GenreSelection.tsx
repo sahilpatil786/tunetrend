@@ -41,6 +41,7 @@ const GENRE_IMAGE_MAP: Record<string, string> = {
   r_b: "/genre_images/rnb.jpg",
   rb: "/genre_images/rnb.jpg",
   rnb: "/genre_images/rnb.jpg",
+  rock: "/genre_images/rock_image.jpg",
   custom: "/genre_images/custom.jpg",
 };
 
