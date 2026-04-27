@@ -1,167 +1,305 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
-import { HomePage } from "../components/HomePage";
-import { LoadingScreen } from "../components/LoadingScreen";
-import UploadStatistics, { RhythmBubble } from "@/components/UploadStatistics";
-import GenreSelection from "@/components/GenreSelection";
-import ResultPage from "@/components/ResultPage";
+import { useEffect, useRef, useState } from "react";
 import { Canvas } from "@react-three/fiber";
+import GenreSelection from "@/components/GenreSelection";
+import { HomePage } from "@/components/HomePage";
+import { LoadingScreen } from "@/components/LoadingScreen";
+import ResultPage from "@/components/ResultPage";
+import UploadStatistics, { RhythmBubble } from "@/components/UploadStatistics";
+
+type AppState = "home" | "genre" | "loading" | "stats" | "result";
+
+type ClosestMatch = {
+  name?: string;
+  artist?: string;
+  track_id?: string | null;
+  track_url?: string | null;
+  audio_url?: string | null;
+  listens_per_day?: number;
+  similarity?: number;
+};
+
+type AnalysisData = {
+  filename?: string;
+  genre?: string;
+  score?: number;
+  tier?: string;
+  tier_desc?: string;
+  tempo_bpm?: number;
+  subscores?: Record<string, number>;
+  strengths?: string[];
+  improvements?: string[];
+  top_features?: Array<{ feature: string; importance: number }>;
+  closest_match?: ClosestMatch | null;
+};
+
+type AudioPreviewState = {
+  available: boolean;
+  message: string | null;
+};
+
+function getAudioMimeCandidates(file: File) {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+  const candidates = new Set<string>();
+
+  if (file.type) candidates.add(file.type);
+  if (extension === "m4a") candidates.add("audio/mp4");
+  if (extension === "mp3") candidates.add("audio/mpeg");
+  if (extension === "wav") candidates.add("audio/wav");
+  if (extension === "ogg") candidates.add("audio/ogg");
+  if (extension === "flac") candidates.add("audio/flac");
+
+  return [...candidates];
+}
+
+function browserCanPlayFile(file: File) {
+  const probe = document.createElement("audio");
+  const mimeCandidates = getAudioMimeCandidates(file);
+
+  if (mimeCandidates.length === 0) {
+    return true;
+  }
+
+  return mimeCandidates.some((mime) => probe.canPlayType(mime) !== "");
+}
+
+function createAudioElement(file: File, url: string) {
+  return new Promise<HTMLAudioElement>((resolve, reject) => {
+    const audio = new Audio();
+
+    const cleanup = () => {
+      audio.removeEventListener("loadedmetadata", handleLoadedMetadata);
+      audio.removeEventListener("error", handleError);
+    };
+
+    const handleLoadedMetadata = () => {
+      cleanup();
+      resolve(audio);
+    };
+
+    const handleError = () => {
+      cleanup();
+      reject(new Error("Unsupported audio source"));
+    };
+
+    audio.preload = "metadata";
+    audio.crossOrigin = "anonymous";
+    audio.loop = true;
+    audio.volume = 0;
+    audio.addEventListener("loadedmetadata", handleLoadedMetadata);
+    audio.addEventListener("error", handleError);
+    audio.src = url;
+    audio.load();
+  });
+}
 
 export default function Home() {
-  const [appState, setAppState] = useState<"home" | "genre" | "loading" | "stats" | "result">("home");
+  const [appState, setAppState] = useState<AppState>("home");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [analysisData, setAnalysisData] = useState<any>(null);
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const hookTimeRef = useRef<number | null>(null);
-  const hasJumpedRef = useRef(false);
-  const analyserRef = useRef<AnalyserNode | null>(null);
-  const audioContextRef = useRef<AudioContext | null>(null);
-
+  const [analysisData, setAnalysisData] = useState<AnalysisData | null>(null);
   const [uiDuration, setUiDuration] = useState(12000);
+  const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
+  const [audioPreview, setAudioPreview] = useState<AudioPreviewState>({ available: true, message: null });
 
-  // Initialize audio when entering loading state
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const objectUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.remove("dark");
+    document.documentElement.removeAttribute("data-theme");
+    window.localStorage.removeItem("tunetrend-theme");
+  }, []);
+
   useEffect(() => {
     let isActive = true;
 
-    if (appState === "loading" && selectedFile && !audioRef.current) {
+    const resetAudioResources = () => {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current.src = "";
+        audioRef.current = null;
+      }
+      if (audioContextRef.current) {
+        audioContextRef.current.close().catch(() => undefined);
+        audioContextRef.current = null;
+      }
+      if (objectUrlRef.current) {
+        URL.revokeObjectURL(objectUrlRef.current);
+        objectUrlRef.current = null;
+      }
+      setAnalyser(null);
+    };
+
+    if (appState === "loading" && selectedFile) {
+      resetAudioResources();
+
       const startAudio = async () => {
+        const AudioContextClass = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+
+        let detectedHookTime = 0;
+        let targetUiDurationSeconds = 12;
+
         try {
-          const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
-          const offlineCtx = new AudioContextClass();
-          const arrayBuffer = await selectedFile.arrayBuffer();
-          const audioBuffer = await offlineCtx.decodeAudioData(arrayBuffer);
-          
-          const channelData = audioBuffer.getChannelData(0);
-          const sampleRate = audioBuffer.sampleRate;
-          const windowSize = Math.floor(sampleRate * 0.5);
-          const energies = [];
-          
-          let maxEnergy = 0;
-          for (let i = 0; i < channelData.length; i += windowSize) {
-            let sum = 0;
-            const end = Math.min(i + windowSize, channelData.length);
-            for (let j = i; j < end; j++) {
-              sum += channelData[j] * channelData[j];
-            }
-            const rms = Math.sqrt(sum / (end - i));
-            energies.push(rms);
-            if (rms > maxEnergy) maxEnergy = rms;
-          }
-          
-          let hookIndex = 0;
-          const blockLength = 6;
-          for (let i = 10; i < energies.length - blockLength; i++) {
-            let blockSum = 0;
-            for (let j = 0; j < blockLength; j++) {
-              blockSum += energies[i + j];
-            }
-            const blockAvg = blockSum / blockLength;
-            
-            let prevSum = 0;
-            for (let j = 1; j <= blockLength; j++) {
-              prevSum += energies[i - j];
-            }
-            const prevAvg = prevSum / blockLength;
-            
-            if (blockAvg > maxEnergy * 0.5 && blockAvg > prevAvg * 1.4) {
-              hookIndex = i;
-              break;
-            }
-          }
-          
-          if (hookIndex === 0) {
-            let loudestBlockAvg = 0;
-            for (let i = 0; i < energies.length - blockLength; i++) {
-              let blockSum = 0;
-              for (let j = 0; j < blockLength; j++) {
-                blockSum += energies[i + j];
-              }
-              if (blockSum > loudestBlockAvg) {
-                loudestBlockAvg = blockSum;
-                hookIndex = i;
-              }
-            }
-          }
-          
-          offlineCtx.close();
-          const detectedHookTime = hookIndex * 0.5;
-          hookTimeRef.current = detectedHookTime;
-          console.log(`Detected hook at ${detectedHookTime}s.`);
+          if (AudioContextClass) {
+            const offlineCtx = new AudioContextClass();
+            try {
+              const arrayBuffer = await selectedFile.arrayBuffer();
+              const audioBuffer = await offlineCtx.decodeAudioData(arrayBuffer.slice(0));
 
-          const targetUiDurationSeconds = Math.min(12, Math.max(3, detectedHookTime));
-          setUiDuration(targetUiDurationSeconds * 1000);
-          
-          if (!isActive) return;
+              const channelData = audioBuffer.getChannelData(0);
+              const sampleRate = audioBuffer.sampleRate;
+              const windowSize = Math.floor(sampleRate * 0.5);
+              const energies: number[] = [];
 
+              let maxEnergy = 0;
+              for (let i = 0; i < channelData.length; i += windowSize) {
+                let sum = 0;
+                const end = Math.min(i + windowSize, channelData.length);
+                for (let j = i; j < end; j++) {
+                  sum += channelData[j] * channelData[j];
+                }
+                const rms = Math.sqrt(sum / (end - i));
+                energies.push(rms);
+                if (rms > maxEnergy) maxEnergy = rms;
+              }
+
+              let hookIndex = 0;
+              const blockLength = 6;
+              for (let i = 10; i < energies.length - blockLength; i++) {
+                let blockSum = 0;
+                for (let j = 0; j < blockLength; j++) {
+                  blockSum += energies[i + j];
+                }
+                const blockAvg = blockSum / blockLength;
+
+                let prevSum = 0;
+                for (let j = 1; j <= blockLength; j++) {
+                  prevSum += energies[i - j];
+                }
+                const prevAvg = prevSum / blockLength;
+
+                if (blockAvg > maxEnergy * 0.5 && blockAvg > prevAvg * 1.4) {
+                  hookIndex = i;
+                  break;
+                }
+              }
+
+              if (hookIndex === 0) {
+                let loudestBlockAvg = 0;
+                for (let i = 0; i < energies.length - blockLength; i++) {
+                  let blockSum = 0;
+                  for (let j = 0; j < blockLength; j++) {
+                    blockSum += energies[i + j];
+                  }
+                  if (blockSum > loudestBlockAvg) {
+                    loudestBlockAvg = blockSum;
+                    hookIndex = i;
+                  }
+                }
+              }
+
+              detectedHookTime = hookIndex * 0.5;
+              targetUiDurationSeconds = Math.min(12, Math.max(3, detectedHookTime || 12));
+            } catch {
+              setAudioPreview({
+                available: true,
+                message: "We could not decode this file for hook detection, so the preview will start from the beginning.",
+              });
+            } finally {
+              offlineCtx.close().catch(() => undefined);
+            }
+          }
+        } catch {
+          setAudioPreview({
+            available: true,
+            message: "Audio preview is available, but hook detection could not be initialized in this browser.",
+          });
+        }
+
+        setUiDuration(targetUiDurationSeconds * 1000);
+
+        if (!isActive) return;
+
+        if (!browserCanPlayFile(selectedFile)) {
+          setAudioPreview({
+            available: false,
+            message: "This browser cannot preview this file format locally, but the backend analysis will still run.",
+          });
+          return;
+        }
+
+        try {
           const url = URL.createObjectURL(selectedFile);
-          const audio = new Audio(url);
-          audio.crossOrigin = "anonymous";
-          
-          // Setup real-time analyzer!
-          const activeCtx = new AudioContextClass();
-          audioContextRef.current = activeCtx;
-          const source = activeCtx.createMediaElementSource(audio);
-          const analyser = activeCtx.createAnalyser();
-          analyser.fftSize = 64; // Small size for fast bass detection
-          source.connect(analyser);
-          analyser.connect(activeCtx.destination);
-          analyserRef.current = analyser;
+          objectUrlRef.current = url;
 
-          // We only play during UploadStatistics (which is 66.7% of the total UI duration)
+          const audio = await createAudioElement(selectedFile, url);
+
+          if (!isActive) {
+            audio.src = "";
+            URL.revokeObjectURL(url);
+            objectUrlRef.current = null;
+            return;
+          }
+
           const statsDurationSeconds = targetUiDurationSeconds * 0.667;
           audio.currentTime = Math.max(0, detectedHookTime - statsDurationSeconds);
-          audio.volume = 0;
-          audio.loop = true;
-          
-          // WE DO NOT CALL audio.play() HERE. WE WAIT FOR STATS PAGE!
+
+          if (AudioContextClass) {
+            const activeCtx = new AudioContextClass();
+            audioContextRef.current = activeCtx;
+            const source = activeCtx.createMediaElementSource(audio);
+            const nextAnalyser = activeCtx.createAnalyser();
+            nextAnalyser.fftSize = 64;
+            source.connect(nextAnalyser);
+            nextAnalyser.connect(activeCtx.destination);
+            setAnalyser(nextAnalyser);
+          }
+
           audioRef.current = audio;
-        } catch (err) {
-          console.error("Audio hook detection failed:", err);
-          if (!isActive) return;
-          
-          const url = URL.createObjectURL(selectedFile);
-          const audio = new Audio(url);
-          audio.volume = 0;
-          audio.loop = true;
-          audioRef.current = audio;
+          setAudioPreview((current) => ({
+            available: true,
+            message: current.available ? current.message : null,
+          }));
+        } catch {
+          setAudioPreview({
+            available: false,
+            message: "This upload analyzed successfully, but local preview playback is not supported by this browser.",
+          });
         }
       };
 
-      startAudio();
+      void startAudio();
     }
 
     return () => {
+      isActive = false;
       if (appState === "home") {
-        isActive = false;
-        if (audioRef.current) {
-          audioRef.current.pause();
-          audioRef.current = null;
-          hookTimeRef.current = null;
-          hasJumpedRef.current = false;
-        }
-        if (audioContextRef.current) {
-          audioContextRef.current.close();
-          audioContextRef.current = null;
-          analyserRef.current = null;
-        }
+        resetAudioResources();
+        setAudioPreview({ available: true, message: null });
       }
     };
   }, [appState, selectedFile]);
 
-  // Give it a volume boost when the hook drops on ResultPage
-  // And start playing when we hit loading!
   useEffect(() => {
-    if ((appState === "loading" || appState === "stats") && audioRef.current) {
+    if ((appState === "loading" || appState === "stats") && audioPreview.available && audioRef.current) {
       if (audioContextRef.current?.state === "suspended") {
-        audioContextRef.current.resume();
+        void audioContextRef.current.resume();
       }
-      
+
       if (audioRef.current.paused) {
         audioRef.current.volume = 0;
-        audioRef.current.play().catch(e => console.error("Playback failed:", e));
-        
-        // Fade in quickly but smoothly (~600ms)
+        audioRef.current.play().catch(() => {
+          setAudioPreview({
+            available: false,
+            message: "This upload cannot be previewed locally in your browser, but the analysis is still complete.",
+          });
+          if (audioRef.current) {
+            audioRef.current.pause();
+          }
+        });
+
         let vol = 0;
         const fadeInterval = setInterval(() => {
           if (vol < 0.4) {
@@ -171,32 +309,44 @@ export default function Home() {
             clearInterval(fadeInterval);
           }
         }, 50);
+
+        return () => clearInterval(fadeInterval);
       }
     }
-    
-    if (appState === "result" && audioRef.current) {
+
+    if (appState === "result" && audioRef.current && audioPreview.available) {
       audioRef.current.volume = 0.5;
     }
-  }, [appState]);
+
+    return undefined;
+  }, [appState, audioPreview.available]);
 
   const showBlob = appState === "loading" || appState === "stats";
 
   return (
-    <main className="min-h-screen relative font-sans text-zinc-900 bg-white selection:bg-zinc-200">
+    <main className="min-h-screen relative bg-white font-sans text-zinc-900 selection:bg-zinc-200">
       {showBlob && (
         <div className="fixed inset-0 z-0 pointer-events-none">
           <Canvas camera={{ position: [0, 0, 5], fov: 60 }}>
             <ambientLight intensity={1.2} />
             <directionalLight position={[5, 10, 5]} intensity={2} color="#ffffff" />
             <directionalLight position={[-5, -10, -5]} intensity={1} color="#a1a1aa" />
-            <RhythmBubble analyser={analyserRef.current} />
+            <RhythmBubble analyser={analyser} />
           </Canvas>
         </div>
       )}
 
       <div className="relative z-10 w-full min-h-screen">
         {appState === "loading" && <LoadingScreen duration={uiDuration * 0.333} onComplete={() => setAppState("stats")} />}
-        {appState === "stats" && <UploadStatistics duration={uiDuration * 0.667} analysisData={analysisData} analyser={analyserRef.current} onComplete={() => setAppState("result")} />}
+        {appState === "stats" && (
+          <UploadStatistics
+            duration={uiDuration * 0.667}
+            analysisData={analysisData}
+            analyser={analyser}
+            audioPreviewMessage={audioPreview.message}
+            onComplete={() => setAppState("result")}
+          />
+        )}
         {appState === "result" && <ResultPage analysisData={analysisData} onBack={() => setAppState("home")} />}
         {appState === "genre" && (
           <GenreSelection
@@ -206,7 +356,7 @@ export default function Home() {
 
               const formData = new FormData();
               if (selectedFile) formData.append("file", selectedFile);
-              formData.append("genre", genre.toLowerCase());
+              formData.append("genre", genre);
 
               const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5001";
 
@@ -214,21 +364,24 @@ export default function Home() {
                 method: "POST",
                 body: formData,
               })
-                .then(res => res.json())
-                .then(data => {
-                  console.log("Analysis Data:", data);
+                .then((res) => res.json())
+                .then((data: AnalysisData) => {
                   setAnalysisData(data);
                 })
-                .catch(err => {
-                  console.error("Analysis Failed:", err);
+                .catch(() => {
+                  setAnalysisData({
+                    tier_desc: "Analysis failed to complete. Please try again.",
+                  });
                 });
             }}
           />
         )}
         {appState === "home" && (
           <HomePage
-            onUpload={(file) => {
+            onUpload={(file: File) => {
               setSelectedFile(file);
+              setAnalysisData(null);
+              setAudioPreview({ available: true, message: null });
               setAppState("genre");
             }}
           />

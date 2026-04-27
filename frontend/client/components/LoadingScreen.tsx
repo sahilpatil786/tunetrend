@@ -1,7 +1,5 @@
 import React, { useEffect } from "react";
 import { motion } from "motion/react";
-import { Canvas } from "@react-three/fiber";
-import { Sphere, MeshDistortMaterial } from "@react-three/drei";
 
 interface LoadingScreenProps {
   onComplete: () => void;

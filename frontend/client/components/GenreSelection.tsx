@@ -1,13 +1,14 @@
-import React, { useState } from "react";
-import { KeyboardMusic, ArrowLeft, Search, Command, X } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { KeyboardMusic, ArrowLeft, Search, Command, X, Shield, Trash2 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { TuneTrendInfo } from "@/components/TuneTrendInfo";
 
 function GithubIcon() {
   return (
     <a
       href="https://github.com/AI-Mentorship-S26/tunetrend/tree/main"
       target="_blank"
-      className="text-zinc-800 hover:text-zinc-500 transition-colors mt-2"
+      className="mt-2 text-zinc-800 hover:text-zinc-500 transition-colors"
     >
       <svg
         width="28"
@@ -25,13 +26,44 @@ function GithubIcon() {
   );
 }
 
-const genres = [
-  { name: "Electronic", image: "/genre_images/electronic.jpg" },
-  { name: "Hip Hop", image: "/genre_images/hip_hop.jpg" },
-  { name: "Pop", image: "/genre_images/pop.jpg" },
-  { name: "R&B", image: "/genre_images/rnb.jpg" },
-  { name: "Custom", image: "/genre_images/custom.jpg" }
-];
+type GenreOption = {
+  slug: string;
+  name: string;
+  image: string;
+  isCustom?: boolean;
+};
+
+const GENRE_IMAGE_MAP: Record<string, string> = {
+  electronic: "/genre_images/electronic.jpg",
+  hip_hop: "/genre_images/hip_hop.jpg",
+  hiphop: "/genre_images/hip_hop.jpg",
+  pop: "/genre_images/pop.jpg",
+  r_b: "/genre_images/rnb.jpg",
+  rb: "/genre_images/rnb.jpg",
+  rnb: "/genre_images/rnb.jpg",
+  custom: "/genre_images/custom.jpg",
+};
+
+const ADMIN_PASSWORD = "movement";
+
+function formatGenreLabel(slug: string) {
+  const normalized = slug.toLowerCase();
+  if (normalized === "r_b" || normalized === "rb" || normalized === "rnb") {
+    return "R&B";
+  }
+  if (normalized === "hip_hop" || normalized === "hiphop") {
+    return "Hip Hop";
+  }
+  return normalized
+    .split("_")
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+}
+
+function getGenreImage(slug: string) {
+  return GENRE_IMAGE_MAP[slug.toLowerCase()] || "/genre_images/custom.jpg";
+}
 
 interface GenreSelectionProps {
   onComplete: (genre: string) => void;
@@ -39,15 +71,21 @@ interface GenreSelectionProps {
 }
 
 export default function GenreSelection({ onComplete, onBack }: GenreSelectionProps) {
-  const [selectedGenre, setSelectedGenre] = useState<string | null>(null);
+  const [selectedGenre, setSelectedGenre] = useState<GenreOption | null>(null);
   const [customGenreName, setCustomGenreName] = useState("");
   const [customCsvFile, setCustomCsvFile] = useState<File | null>(null);
   const [isTraining, setIsTraining] = useState(false);
   const [trainError, setTrainError] = useState("");
+  const [trainedGenres, setTrainedGenres] = useState<GenreOption[]>([]);
+  const [genresError, setGenresError] = useState("");
 
   const [showPasswordPrompt, setShowPasswordPrompt] = useState(false);
+  const [passwordMode, setPasswordMode] = useState<"custom" | "admin">("custom");
   const [passwordInput, setPasswordInput] = useState("");
   const [passwordError, setPasswordError] = useState("");
+  const [showAdminPanel, setShowAdminPanel] = useState(false);
+  const [adminError, setAdminError] = useState("");
+  const [deletingGenre, setDeletingGenre] = useState<string | null>(null);
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -70,57 +108,124 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
     }
   }, [isSearchOpen]);
 
+  React.useEffect(() => {
+    const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5001";
+
+    fetch(`${backendUrl}/genres`)
+      .then((res) => res.json())
+      .then((data: string[]) => {
+        if (!Array.isArray(data)) {
+          setGenresError("Could not load trained genres.");
+          return;
+        }
+        setTrainedGenres(
+          data
+            .map((slug) => ({
+              slug,
+              name: formatGenreLabel(slug),
+              image: getGenreImage(slug),
+            }))
+            .sort((a, b) => a.name.localeCompare(b.name))
+        );
+      })
+      .catch(() => {
+        setGenresError("Failed to connect to backend.");
+      });
+  }, []);
+
+  const visibleGenres = useMemo<GenreOption[]>(
+    () => [
+      ...trainedGenres,
+      { slug: "custom", name: "Custom", image: getGenreImage("custom"), isCustom: true },
+    ],
+    [trainedGenres]
+  );
+
+  const filteredGenres = useMemo(
+    () => visibleGenres.filter((genre) => genre.name.toLowerCase().includes(searchQuery.toLowerCase())),
+    [searchQuery, visibleGenres]
+  );
+
+  const openPasswordPrompt = (mode: "custom" | "admin") => {
+    setPasswordMode(mode);
+    setPasswordInput("");
+    setPasswordError("");
+    setShowPasswordPrompt(true);
+  };
+
+  const handlePasswordSubmit = () => {
+    if (passwordInput === ADMIN_PASSWORD) {
+      setShowPasswordPrompt(false);
+      if (passwordMode === "custom") {
+        setSelectedGenre({ slug: "custom", name: "Custom", image: getGenreImage("custom"), isCustom: true });
+      } else {
+        setShowAdminPanel(true);
+      }
+    } else {
+      setPasswordError("Incorrect password");
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-12 px-8 md:px-32 lg:px-64 py-12">
+    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-12 px-8 py-12 md:px-32 lg:px-64">
       <header className="w-full flex justify-between items-center text-zinc-800/90 shrink-0">
         <div className="flex flex-row gap-3 items-center">
           <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
           <KeyboardMusic size={32} />
+          <TuneTrendInfo />
         </div>
         <GithubIcon />
       </header>
 
-      <div className="w-full flex justify-between items-center -my-4">
+      <div className="w-full flex justify-between items-center -my-4 gap-4">
         <button
           onClick={onBack}
-          className="h-[44px] w-[44px] bg-black text-white rounded-[14px] hover:bg-zinc-800 transition-colors flex items-center justify-center shrink-0"
+          className="h-[44px] w-[44px] bg-black text-white rounded-[14px] hover:bg-zinc-800 transition-all hover:shadow-[0_0_26px_-10px_rgba(24,24,27,0.45)] flex items-center justify-center shrink-0"
         >
           <ArrowLeft size={18} />
         </button>
-        <button
-          onClick={() => setIsSearchOpen(true)}
-          className="h-[44px] w-64 px-4 bg-white border border-zinc-200/80 rounded-full shadow-sm hover:shadow-md hover:border-zinc-300 transition-all flex items-center justify-between text-zinc-500 shrink-0 group"
-        >
-          <div className="flex items-center gap-2">
-            <Search size={16} className="text-zinc-400 group-hover:text-zinc-500 transition-colors" />
-            <span className="text-sm font-light">Search genre...</span>
-          </div>
-          <div className="bg-black text-white text-[10px] font-medium px-1.5 py-0.5 rounded-md flex items-center gap-1">
-            <Command size={10} />
-            <span>K</span>
-          </div>
-        </button>
+        <div className="flex items-center gap-3 ml-auto">
+          <button
+            type="button"
+            onClick={() => openPasswordPrompt("admin")}
+            className="flex h-[44px] items-center gap-2 rounded-full border border-zinc-200 bg-white px-4 text-sm font-medium tracking-[0.16em] text-zinc-600 transition-all hover:border-zinc-300 hover:text-zinc-900 hover:shadow-[0_0_28px_-12px_rgba(24,24,27,0.4)]"
+          >
+            <Shield size={16} />
+            ADMIN
+          </button>
+          <button
+            onClick={() => setIsSearchOpen(true)}
+            className="h-[44px] w-64 px-4 bg-white border border-zinc-200/80 rounded-full shadow-sm hover:shadow-[0_0_30px_-14px_rgba(24,24,27,0.4)] hover:border-zinc-300 transition-all flex items-center justify-between text-zinc-500 shrink-0 group"
+          >
+            <div className="flex items-center gap-2">
+              <Search size={16} className="text-zinc-400 group-hover:text-zinc-500 transition-colors" />
+              <span className="text-sm font-light">Search genre...</span>
+            </div>
+            <div className="bg-black text-white text-[10px] font-medium px-1.5 py-0.5 rounded-md flex items-center gap-1">
+              <Command size={10} />
+              <span>K</span>
+            </div>
+          </button>
+        </div>
       </div>
 
       <div className="w-full flex flex-col gap-8">
         <h2 className="text-2xl md:text-3xl font-light text-zinc-800 tracking-wide uppercase">Select Genre</h2>
 
         <div className="flex flex-col md:grid md:grid-cols-3 lg:grid-cols-4 gap-4 md:gap-6 w-full">
-          {genres.map((genre) => (
+          {visibleGenres.map((genre) => (
             <motion.div
-              key={genre.name}
+              key={genre.slug}
               whileHover={{ scale: 1.02 }}
               whileTap={{ scale: 0.98 }}
               onClick={() => {
-                if (genre.name === "Custom") {
-                  setShowPasswordPrompt(true);
-                  setPasswordInput("");
-                  setPasswordError("");
+                if (genre.isCustom) {
+                  openPasswordPrompt("custom");
                 } else {
-                  setSelectedGenre(genre.name);
+                  setSelectedGenre(genre);
                 }
               }}
-              className="relative w-full h-32 md:h-auto md:aspect-square rounded-2xl overflow-hidden cursor-pointer group shadow-sm hover:shadow-md transition-shadow bg-zinc-100"
+              className="relative w-full h-32 md:h-auto md:aspect-square rounded-2xl overflow-hidden cursor-pointer group shadow-sm hover:shadow-[0_0_38px_-14px_rgba(24,24,27,0.45)] transition-shadow bg-zinc-100"
             >
               <img
                 src={genre.image}
@@ -137,6 +242,16 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
             </motion.div>
           ))}
         </div>
+        {trainedGenres.length === 0 && (
+          <div className="rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4 text-sm font-light text-zinc-600">
+            No trained genres are available yet. Train one with the Custom option to make it appear here.
+          </div>
+        )}
+        {genresError && (
+          <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-light text-red-600">
+            {genresError}
+          </div>
+        )}
       </div>
 
       <AnimatePresence>
@@ -165,12 +280,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                   className="w-full px-4 py-3 rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-800 outline-none focus:border-zinc-400 transition-colors placeholder:font-light"
                   onKeyDown={(e) => {
                     if (e.key === "Enter") {
-                      if (passwordInput === "123") {
-                        setShowPasswordPrompt(false);
-                        setSelectedGenre("Custom");
-                      } else {
-                        setPasswordError("Incorrect password");
-                      }
+                      handlePasswordSubmit();
                     }
                   }}
                 />
@@ -179,27 +289,112 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               <div className="flex w-full gap-4 mt-2">
                 <button
                   onClick={() => setShowPasswordPrompt(false)}
-                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-colors tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-all hover:shadow-[0_0_24px_-12px_rgba(24,24,27,0.3)] tracking-widest text-sm font-medium"
                 >
                   CANCEL
                 </button>
                 <button
-                  onClick={() => {
-                    if (passwordInput === "123") {
-                      setShowPasswordPrompt(false);
-                      setSelectedGenre("Custom");
-                    } else {
-                      setPasswordError("Incorrect password");
-                    }
-                  }}
-                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 transition-colors tracking-widest text-sm font-medium"
+                  onClick={handlePasswordSubmit}
+                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 transition-all hover:shadow-[0_0_28px_-10px_rgba(24,24,27,0.42)] tracking-widest text-sm font-medium"
                 >
                   SUBMIT
                 </button>
               </div>
             </motion.div>
           </motion.div>
-        ) : selectedGenre === "Custom" ? (
+        ) : showAdminPanel ? (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              className="bg-white p-8 md:p-10 rounded-3xl shadow-2xl flex flex-col gap-6 max-w-2xl w-full mx-4"
+            >
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h3 className="text-2xl font-light text-zinc-800 tracking-wide">
+                    Admin Mode
+                  </h3>
+                  <p className="mt-2 text-sm font-light text-zinc-500">
+                    Delete trained genre models from the current app state.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowAdminPanel(false);
+                    setAdminError("");
+                  }}
+                  className="flex h-10 w-10 items-center justify-center rounded-full border border-zinc-200 text-zinc-500 transition hover:border-zinc-300 hover:text-zinc-900"
+                >
+                  <X size={18} />
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-3 max-h-[52vh] overflow-y-auto">
+                {trainedGenres.length === 0 ? (
+                  <div className="rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4 text-sm font-light text-zinc-600">
+                    There are no trained models to delete yet.
+                  </div>
+                ) : (
+                  trainedGenres.map((genre) => (
+                    <div
+                      key={genre.slug}
+                      className="flex items-center justify-between gap-4 rounded-2xl border border-zinc-200 bg-zinc-50 px-5 py-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-base font-medium text-zinc-900">{genre.name}</p>
+                        <p className="text-xs uppercase tracking-[0.18em] text-zinc-400">{genre.slug}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const backendUrl = process.env.NEXT_PUBLIC_BACKEND_URL || "http://127.0.0.1:5001";
+                          setDeletingGenre(genre.slug);
+                          setAdminError("");
+                          fetch(`${backendUrl}/admin/delete/${genre.slug}`, {
+                            method: "POST",
+                            headers: {
+                              "Content-Type": "application/json",
+                            },
+                            body: JSON.stringify({ password: ADMIN_PASSWORD }),
+                          })
+                            .then((res) => res.json())
+                            .then((data) => {
+                              setDeletingGenre(null);
+                              if (data.error) {
+                                setAdminError(data.error);
+                                return;
+                              }
+                              setTrainedGenres((current) => current.filter((item) => item.slug !== genre.slug));
+                            })
+                            .catch(() => {
+                              setDeletingGenre(null);
+                              setAdminError("Failed to connect to backend.");
+                            });
+                        }}
+                        disabled={deletingGenre === genre.slug}
+                        className="flex items-center gap-2 rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-medium tracking-[0.18em] text-red-600 transition-all hover:border-red-300 hover:bg-red-50 hover:shadow-[0_0_26px_-12px_rgba(220,38,38,0.45)] disabled:opacity-50"
+                      >
+                        <Trash2 size={14} />
+                        {deletingGenre === genre.slug ? "DELETING..." : "DELETE"}
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              {adminError && (
+                <p className="text-sm font-light text-red-500">{adminError}</p>
+              )}
+            </motion.div>
+          </motion.div>
+        ) : selectedGenre?.isCustom ? (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -255,7 +450,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                     setCustomCsvFile(null);
                     setTrainError("");
                   }}
-                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-colors tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-all hover:shadow-[0_0_24px_-12px_rgba(24,24,27,0.3)] tracking-widest text-sm font-medium"
                 >
                   CANCEL
                 </button>
@@ -279,17 +474,26 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                         if (data.error) {
                           setTrainError(data.error);
                         } else {
+                          setTrainedGenres((current) => {
+                            const nextGenre = {
+                              slug: data.genre,
+                              name: formatGenreLabel(data.genre),
+                              image: getGenreImage(data.genre),
+                            };
+                            const withoutDuplicate = current.filter((genre) => genre.slug !== data.genre);
+                            return [...withoutDuplicate, nextGenre].sort((a, b) => a.name.localeCompare(b.name));
+                          });
                           // Success! Transition to analysis with the new genre
                           onComplete(data.genre);
                         }
                       })
-                      .catch(err => {
+                      .catch(() => {
                         setIsTraining(false);
                         setTrainError("Failed to connect to backend.");
                       });
                   }}
                   disabled={!customGenreName || !customCsvFile || isTraining}
-                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition-colors tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 disabled:bg-zinc-300 disabled:cursor-not-allowed transition-all hover:shadow-[0_0_28px_-10px_rgba(24,24,27,0.42)] tracking-widest text-sm font-medium"
                 >
                   {isTraining ? "TRAINING..." : "TRAIN MODEL"}
                 </button>
@@ -310,7 +514,7 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               className="bg-white p-8 md:p-12 rounded-3xl shadow-2xl flex flex-col items-center gap-6 max-w-sm w-full mx-4"
             >
               <h3 className="text-2xl font-light text-zinc-800 tracking-wide text-center">
-                Confirm <span className="font-medium">{selectedGenre}</span>?
+                Confirm <span className="font-medium">{selectedGenre.name}</span>?
               </h3>
               <p className="text-zinc-500 text-center font-light text-sm">
                 Are you sure you want to proceed with this genre for analysis?
@@ -318,13 +522,13 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
               <div className="flex w-full gap-4 mt-2">
                 <button
                   onClick={() => setSelectedGenre(null)}
-                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-colors tracking-widest text-sm font-medium"
+                  className="flex-1 py-3 rounded-full border border-zinc-200 text-zinc-800 hover:bg-zinc-50 transition-all hover:shadow-[0_0_24px_-12px_rgba(24,24,27,0.3)] tracking-widest text-sm font-medium"
                 >
                   CANCEL
                 </button>
                 <button
-                  onClick={() => onComplete(selectedGenre)}
-                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 transition-colors tracking-widest text-sm font-medium"
+                  onClick={() => onComplete(selectedGenre.slug)}
+                  className="flex-1 py-3 rounded-full bg-zinc-800 text-white hover:bg-zinc-700 transition-all hover:shadow-[0_0_28px_-10px_rgba(24,24,27,0.42)] tracking-widest text-sm font-medium"
                 >
                   CONFIRM
                 </button>
@@ -362,17 +566,21 @@ export default function GenreSelection({ onComplete, onBack }: GenreSelectionPro
                 </button>
               </div>
               <div className="max-h-[60vh] overflow-y-auto p-2">
-                {genres.filter(g => g.name.toLowerCase().includes(searchQuery.toLowerCase())).length === 0 ? (
+                {filteredGenres.length === 0 ? (
                   <div className="p-8 text-center text-zinc-400 text-sm">No genres found.</div>
                 ) : (
-                  genres.filter(g => g.name.toLowerCase().includes(searchQuery.toLowerCase())).map(genre => (
+                  filteredGenres.map((genre) => (
                     <button
-                      key={genre.name}
+                      key={genre.slug}
                       onClick={() => {
                         setIsSearchOpen(false);
-                        setSelectedGenre(genre.name);
+                        if (genre.isCustom) {
+                          openPasswordPrompt("custom");
+                        } else {
+                          setSelectedGenre(genre);
+                        }
                       }}
-                      className="w-full flex items-center gap-4 p-3 hover:bg-zinc-50 rounded-2xl transition-colors text-left"
+                      className="w-full flex items-center gap-4 p-3 hover:bg-zinc-50 rounded-2xl transition-all hover:shadow-[0_0_24px_-14px_rgba(24,24,27,0.3)] text-left"
                     >
                       <img src={genre.image} alt={genre.name} className="w-10 h-10 rounded-xl object-cover" />
                       <span className="text-zinc-800 font-medium">{genre.name}</span>

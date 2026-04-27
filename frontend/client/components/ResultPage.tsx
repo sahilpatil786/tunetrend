@@ -1,6 +1,7 @@
 import React from "react";
 import { KeyboardMusic, ArrowLeft } from "lucide-react";
 import { motion } from "motion/react";
+import { TuneTrendInfo } from "@/components/TuneTrendInfo";
 
 function GithubIcon() {
   return (
@@ -8,7 +9,7 @@ function GithubIcon() {
       href="https://github.com/AI-Mentorship-S26/tunetrend/tree/main"
       target="_blank"
       rel="noreferrer"
-      className="text-zinc-800 hover:text-zinc-500 transition-colors mt-2"
+      className="mt-2 text-zinc-800 hover:text-zinc-500 transition-all hover:drop-shadow-[0_0_18px_rgba(24,24,27,0.28)]"
     >
       <svg
         width="28"
@@ -27,7 +28,23 @@ function GithubIcon() {
 }
 
 interface ResultPageProps {
-  analysisData: any;
+  analysisData: {
+    score?: number;
+    tier_desc?: string;
+    subscores?: Record<string, number>;
+    strengths?: string[];
+    improvements?: string[];
+    top_features?: Array<{ feature: string; importance: number }>;
+    closest_match?: {
+      name?: string;
+      artist?: string;
+      track_id?: string | null;
+      track_url?: string | null;
+      audio_url?: string | null;
+      listens_per_day?: number;
+      similarity?: number;
+    } | null;
+  } | null;
   onBack: () => void;
 }
 
@@ -37,13 +54,15 @@ export default function ResultPage({ analysisData, onBack }: ResultPageProps) {
   const tierDesc = analysisData?.tier_desc ?? "Analysis complete.";
   const subscores = analysisData?.subscores ?? {};
   const topFeatures = analysisData?.top_features ?? [];
+  const closestMatch = analysisData?.closest_match;
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-8 px-8 md:px-32 lg:px-64 py-12 relative z-10">
+    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-start gap-8 px-8 py-12 md:px-32 lg:px-64 relative z-10">
       <header className="w-full flex justify-between items-center text-zinc-800/90 shrink-0">
         <div className="flex flex-row gap-3 items-center">
           <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
           <KeyboardMusic size={32} />
+          <TuneTrendInfo />
         </div>
         <GithubIcon />
       </header>
@@ -51,7 +70,7 @@ export default function ResultPage({ analysisData, onBack }: ResultPageProps) {
       <div className="w-full flex justify-start items-center -my-2">
         <button 
           onClick={onBack}
-          className="h-[44px] w-[44px] bg-black text-white rounded-[14px] hover:bg-zinc-800 transition-colors flex items-center justify-center shrink-0"
+          className="h-[44px] w-[44px] bg-black text-white rounded-[14px] hover:bg-zinc-800 transition-all hover:shadow-[0_0_26px_-10px_rgba(24,24,27,0.45)] flex items-center justify-center shrink-0"
         >
           <ArrowLeft size={18} />
         </button>
@@ -140,6 +159,49 @@ export default function ResultPage({ analysisData, onBack }: ResultPageProps) {
           </div>
         </div>
 
+        <div className="flex flex-col gap-6">
+          <h2 className="text-xl md:text-2xl font-light text-zinc-800 tracking-wide uppercase">Closest Match</h2>
+          <div className="bg-white border border-zinc-200 p-6 rounded-2xl flex flex-col gap-4 shadow-sm">
+            {closestMatch ? (
+              <>
+                <div className="flex flex-col gap-1">
+                  <span className="text-xs tracking-widest text-zinc-400 uppercase">Most similar track in this genre dataset</span>
+                  <span className="text-2xl font-light text-zinc-900">{closestMatch.name}</span>
+                  <span className="text-sm font-light text-zinc-500">{closestMatch.artist}</span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className="rounded-2xl bg-zinc-50 border border-zinc-200 px-4 py-4">
+                    <span className="text-xs tracking-widest text-zinc-400 uppercase">Similarity</span>
+                    <div className="mt-2 text-3xl font-light text-zinc-900">{closestMatch.similarity}%</div>
+                  </div>
+                  <div className="rounded-2xl bg-zinc-50 border border-zinc-200 px-4 py-4">
+                    <span className="text-xs tracking-widest text-zinc-400 uppercase">Track ID</span>
+                    <div className="mt-2 text-lg font-light text-zinc-900 break-all">{closestMatch.track_id || "Unavailable"}</div>
+                  </div>
+                  <div className="rounded-2xl bg-zinc-50 border border-zinc-200 px-4 py-4">
+                    <span className="text-xs tracking-widest text-zinc-400 uppercase">Listens / Day</span>
+                    <div className="mt-2 text-3xl font-light text-zinc-900">{closestMatch.listens_per_day}</div>
+                  </div>
+                </div>
+                {(closestMatch.track_url || closestMatch.audio_url) && (
+                  <a
+                    href={closestMatch.track_url || closestMatch.audio_url || "#"}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-sm font-light text-zinc-700 underline underline-offset-4 hover:text-zinc-900"
+                  >
+                    Open matched track
+                  </a>
+                )}
+              </>
+            ) : (
+              <p className="text-zinc-500 font-light">
+                Closest-match data is not available for this model yet. Retrain the genre model to enable track matching.
+              </p>
+            )}
+          </div>
+        </div>
+
         {/* DRIVERS TABLE */}
         <div className="flex flex-col gap-6 mb-12">
           <h2 className="text-xl md:text-2xl font-light text-zinc-800 tracking-wide uppercase">Key Drivers</h2>
@@ -152,7 +214,7 @@ export default function ResultPage({ analysisData, onBack }: ResultPageProps) {
                 </tr>
               </thead>
               <tbody className="bg-white">
-                {topFeatures.map((feature: any, idx: number) => (
+                {topFeatures.map((feature, idx: number) => (
                   <tr key={idx} className="border-b border-zinc-100 last:border-0 hover:bg-zinc-50 transition-colors">
                     <td className="p-4 text-sm text-zinc-800 font-light capitalize">{feature.feature.replace(/_/g, ' ')}</td>
                     <td className="p-4 text-sm text-zinc-600 font-medium text-right">

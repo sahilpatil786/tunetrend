@@ -1,8 +1,8 @@
 "use client";
 
-import React, { useEffect, useState, Suspense } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import { MeshDistortMaterial, ContactShadows, useGLTF, useAnimations } from "@react-three/drei";
+import React, { useEffect, useState } from "react";
+import { useFrame } from "@react-three/fiber";
+import { MeshDistortMaterial, ContactShadows } from "@react-three/drei";
 import { motion, AnimatePresence } from "motion/react";
 import * as THREE from "three";
 
@@ -11,12 +11,17 @@ import * as THREE from "three";
 // Real-time audio visualizer bubble
 export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
   const meshRef = React.useRef<THREE.Mesh>(null!);
-  const materialRef = React.useRef<any>(null!);
+  const materialRef = React.useRef<React.ComponentRef<typeof MeshDistortMaterial>>(null);
 
   const dataArray = React.useMemo(() => analyser ? new Uint8Array(analyser.frequencyBinCount) : null, [analyser]);
 
-  useFrame((state, delta) => {
+  useFrame(() => {
     if (analyser && dataArray && meshRef.current && materialRef.current) {
+      const material = materialRef.current as React.ComponentRef<typeof MeshDistortMaterial> & {
+        distort: number;
+        speed?: number;
+      };
+
       analyser.getByteFrequencyData(dataArray);
 
       // Get bass frequencies (roughly first few bins)
@@ -29,9 +34,9 @@ export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
       const targetScale = .8 + (bass * 0.4);
       meshRef.current.scale.lerp(new THREE.Vector3(targetScale, targetScale, targetScale), 0.2);
 
-      materialRef.current.distort = THREE.MathUtils.lerp(materialRef.current.distort, 0.3 + (bass * 0.4), 0.2);
+      material.distort = THREE.MathUtils.lerp(material.distort, 0.3 + (bass * 0.4), 0.2);
       // Drastically reduce the rotation speed multiplier
-      materialRef.current.speed = THREE.MathUtils.lerp(materialRef.current.speed, 0.4 + (bass * 0.4), 0.2);
+      material.speed = THREE.MathUtils.lerp(material.speed ?? 0.5, 0.4 + (bass * 0.4), 0.2);
     }
   });
 
@@ -60,14 +65,21 @@ export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
 
 interface UploadStatisticsProps {
   duration?: number;
-  analysisData?: any;
+  analysisData?: {
+    filename?: string;
+    tempo_bpm?: number;
+    genre?: string;
+    tier?: string;
+    subscores?: Record<string, number>;
+  } | null;
   analyser?: AnalyserNode | null;
+  audioPreviewMessage?: string | null;
   onComplete?: () => void;
 }
 
 // --- SUB-COMPONENTS FOR CLEANER ABSTRACTION ---
 
-function TitleAndStats({ step, data }: { step: number; data?: any }) {
+function TitleAndStats({ step, data }: { step: number; data?: UploadStatisticsProps["analysisData"] }) {
   const filename = data?.filename || "Untitled.wav";
   const bpm = data?.tempo_bpm ? Math.round(data.tempo_bpm) : "—";
   const genre = data?.genre ? data.genre.toUpperCase() : "—";
@@ -159,16 +171,11 @@ const gradients = [
 export default function UploadStatistics({
   duration = 8000,
   analysisData,
-  analyser,
+  audioPreviewMessage,
   onComplete
 }: UploadStatisticsProps) {
   const [step, setStep] = useState(0);
-  const [colorIndex, setColorIndex] = useState(0);
-
-  // Set an initial random color on mount
-  useEffect(() => {
-    setColorIndex(Math.floor(Math.random() * gradients.length));
-  }, []);
+  const [colorIndex, setColorIndex] = useState(() => Math.floor(Math.random() * gradients.length));
 
   // Cycle through colors to create a pulsing intensity/hue change
   useEffect(() => {
@@ -216,7 +223,7 @@ export default function UploadStatistics({
   }, [duration, onComplete]);
 
   return (
-    <div className="relative w-full h-screen text-white font-sans overflow-hidden">
+    <div className="relative w-full h-screen overflow-hidden font-sans text-white">
 
       {/* 2. BASE BLUR (Always there, just blurs) */}
       <motion.div
@@ -255,6 +262,13 @@ export default function UploadStatistics({
             )}
           </AnimatePresence>
         </div>
+        {audioPreviewMessage && (
+          <div className="px-8 md:px-32 lg:px-64 pt-6">
+            <p className="max-w-2xl text-xs font-light uppercase tracking-[0.2em] text-zinc-500">
+              {audioPreviewMessage}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -25,6 +25,7 @@ app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024  # 100MB
 
 
 MODELS_DIR     = os.path.join(os.path.dirname(__file__), "models")
+LEGACY_MODELS_DIR = os.path.dirname(__file__)
 ADMIN_PASSWORD = "movement"
 
 
@@ -49,11 +50,17 @@ GENRE_MODELS: dict = {}
 def load_all_models():
     global GENRE_MODELS
     GENRE_MODELS = {}
-    for fname in sorted(os.listdir(MODELS_DIR)):
-        if not fname.endswith(".pkl"):
-            continue
-        genre = fname[:-4]
-        path  = os.path.join(MODELS_DIR, fname)
+    model_paths: dict[str, str] = {}
+
+    for directory in [MODELS_DIR, LEGACY_MODELS_DIR]:
+        for fname in sorted(os.listdir(directory)):
+            if not fname.endswith(".pkl"):
+                continue
+            genre = fname[:-4]
+            path = os.path.join(directory, fname)
+            model_paths.setdefault(genre, path)
+
+    for genre, path in sorted(model_paths.items()):
         try:
             with open(path, "rb") as f:
                 bundle = pickle.load(f)
@@ -61,10 +68,10 @@ def load_all_models():
             logging.info(
                 f"Loaded [{genre}]: {type(bundle['model']).__name__} | "
                 f"{bundle['train_size']} tracks | RMSE={bundle.get('cv_rmse','?')} "
-                f"Spearman={bundle.get('cv_spearman','?')}"
+                f"Spearman={bundle.get('cv_spearman','?')} | source={path}"
             )
         except Exception as e:
-            logging.warning(f"Could not load {fname}: {e}")
+            logging.warning(f"Could not load {path}: {e}")
     return GENRE_MODELS
 
 
@@ -102,6 +109,7 @@ def train_genre_model(df: pd.DataFrame, genre: str) -> dict:
     scaler = QuantileTransformer(output_distribution="normal", random_state=42)
     X_tr_scaled = scaler.fit_transform(X_tr)
     X_te_scaled = scaler.transform(X_te)
+    X_all_scaled = scaler.transform(X)
 
     model = XGBRegressor(
         n_estimators=600,
@@ -124,6 +132,9 @@ def train_genre_model(df: pd.DataFrame, genre: str) -> dict:
     cv_rmse    = round(float(np.sqrt(mean_squared_error(y_te, preds))), 4)
     cv_spearman = round(float(spearmanr(y_te, preds).correlation), 4)
 
+    def track_url_for(track_id: str) -> str:
+        return f"https://www.jamendo.com/track/{track_id}" if track_id else ""
+
     bundle = {
         "model":         model,
         "scaler":        scaler,
@@ -133,6 +144,18 @@ def train_genre_model(df: pd.DataFrame, genre: str) -> dict:
         "cv_rmse":       cv_rmse,
         "cv_spearman":   cv_spearman,
         "genre":         genre,
+        "reference_matrix": X_all_scaled.astype(np.float32),
+        "reference_tracks": [
+            {
+                "name": str(row.get("name") or f"Track {idx + 1}"),
+                "artist": str(row.get("artist_name") or row.get("artist") or row.get("artist_id") or "Unknown Artist"),
+                "track_id": str(row.get("track_id") or ""),
+                "listens_per_day": float(row.get("listens_per_day", 0.0) or 0.0),
+                "audio_url": str(row.get("audio_url") or row.get("audiodownload") or ""),
+                "track_url": track_url_for(str(row.get("track_id") or "")),
+            }
+            for idx, row in df.iterrows()
+        ],
     }
 
     path = os.path.join(MODELS_DIR, f"{genre}.pkl")
@@ -237,6 +260,8 @@ def predict_popularity(feats: dict, genre: str) -> dict:
     model        = bundle["model"]
     scaler       = bundle["scaler"]
     train_targets = bundle["train_targets"]
+    reference_matrix = bundle.get("reference_matrix")
+    reference_tracks = bundle.get("reference_tracks")
 
     row = {col: feats.get(col, 0.0) for col in feature_cols}
     X   = pd.DataFrame([row], columns=feature_cols)
@@ -317,6 +342,22 @@ def predict_popularity(feats: dict, genre: str) -> dict:
         for i in top_idx
     ]
 
+    closest_match = None
+    if reference_matrix is not None and reference_tracks:
+        distances = np.linalg.norm(reference_matrix - X_scaled[0], axis=1)
+        closest_idx = int(np.argmin(distances))
+        matched_track = reference_tracks[closest_idx]
+        similarity = round(float(100 / (1 + distances[closest_idx])), 1)
+        closest_match = {
+            "name": matched_track.get("name") or "Unknown Track",
+            "artist": matched_track.get("artist") or "Unknown Artist",
+            "track_id": matched_track.get("track_id") or None,
+            "listens_per_day": round(float(matched_track.get("listens_per_day") or 0.0), 2),
+            "audio_url": matched_track.get("audio_url") or None,
+            "track_url": matched_track.get("track_url") or track_url_for(matched_track.get("track_id")),
+            "similarity": max(0.0, min(100.0, similarity)),
+        }
+
     return {
         "score":                   score,
         "predicted_log_listens":   round(predicted_log_listens, 4),
@@ -335,6 +376,7 @@ def predict_popularity(feats: dict, genre: str) -> dict:
         "cv_spearman":             bundle["cv_spearman"],
         "train_size":              bundle["train_size"],
         "genre":                   genre,
+        "closest_match":           closest_match,
     }
 
 
@@ -476,14 +518,24 @@ def admin_train():
 
 @app.route("/admin/delete/<genre>", methods=["POST"])
 def admin_delete(genre):
-    if not session.get("admin"):
+    payload = request.get_json(silent=True) or {}
+    provided_password = payload.get("password") or request.form.get("password")
+
+    if not session.get("admin") and provided_password != ADMIN_PASSWORD:
         return jsonify({"error": "Unauthorized."}), 401
-    path = os.path.join(MODELS_DIR, f"{genre}.pkl")
-    if os.path.exists(path):
-        os.remove(path)
+
+    removed = False
+    for directory in [MODELS_DIR, LEGACY_MODELS_DIR]:
+        path = os.path.join(directory, f"{genre}.pkl")
+        if os.path.exists(path):
+            os.remove(path)
+            removed = True
+
+    if removed:
         GENRE_MODELS.pop(genre, None)
         logging.info(f"Deleted model: {genre}")
         return jsonify({"success": True})
+
     return jsonify({"error": "Model not found."}), 404
 
 
@@ -493,3 +545,5 @@ if __name__ == "__main__":
     print(f"   Admin panel  : http://localhost:5001/admin")
     print(f"   Running at   : http://localhost:5001\n")
     app.run(debug=True, port=5001, host="0.0.0.0")
+    def track_url_for(track_id: str | None) -> str | None:
+        return f"https://www.jamendo.com/track/{track_id}" if track_id else None

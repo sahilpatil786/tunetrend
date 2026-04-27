@@ -1,16 +1,18 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import type { LucideIcon } from "lucide-react";
 import { ArrowUpFromLine, KeyboardMusic, Check } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
+import { TuneTrendInfo } from "@/components/TuneTrendInfo";
 
 
 interface HomePageProps {
-  onUpload: (data?: any) => void;
+  onUpload: (file: File) => void;
 }
 
-function ActionBtn({ onClick, text, icon: Icon, variant = "outline" }: { onClick: () => void; text: string; icon?: any; variant?: "outline" | "primary" }) {
-  const baseStyle = "flex items-center justify-center gap-3 w-64 py-3 rounded-full transition-all font-medium tracking-widest text-sm shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)]";
+function ActionBtn({ onClick, text, icon: Icon, variant = "outline" }: { onClick: () => void; text: string; icon?: LucideIcon; variant?: "outline" | "primary" }) {
+  const baseStyle = "flex items-center justify-center gap-3 w-64 py-3 rounded-full transition-all font-medium tracking-widest text-sm shadow-[0_2px_8px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_0_30px_-12px_rgba(24,24,27,0.42)]";
   const variants = {
     outline: "border border-zinc-200 bg-white text-zinc-800 hover:bg-zinc-50 hover:border-zinc-300",
     primary: "border border-zinc-800 bg-zinc-800 text-white hover:bg-zinc-700 hover:border-zinc-700"
@@ -21,7 +23,7 @@ function ActionBtn({ onClick, text, icon: Icon, variant = "outline" }: { onClick
       onClick={onClick}
       className={`${baseStyle} ${variants[variant]}`}
     >
-      {Icon && <Icon className={variant === "outline" ? "text-zinc-800" : "text-white"} size={16} />}
+      {Icon && <Icon size={16} />}
       {text}
     </button>
   );
@@ -31,7 +33,7 @@ function GithubIcon() {
   return <a
     href="https://github.com/AI-Mentorship-S26/tunetrend/tree/main"
     target="_blank"
-    className="text-zinc-800 hover:text-zinc-500 transition-colors mt-2"
+    className="mt-2 text-zinc-800 transition-all hover:text-zinc-500 hover:drop-shadow-[0_0_18px_rgba(24,24,27,0.28)]"
   >
     <svg
       width="28"
@@ -59,6 +61,8 @@ const POPUP_MESSAGES = [
   "RHYTHM & TEMPO TRACKING"
 ];
 
+const SUPPORTED_AUDIO_FORMATS = ".wav,.mp3,.flac,.ogg,.m4a";
+
 function PopUpText({ x, y, message, opacity }: { x: number; y: number; message: string; opacity: number }) {
   return (
     <div
@@ -70,7 +74,7 @@ function PopUpText({ x, y, message, opacity }: { x: number; y: number; message: 
         animate={{ opacity: opacity, filter: "blur(0px)", y: 0 }}
         exit={{ opacity: 0, filter: "blur(4px)", y: -10 }}
         transition={{ duration: 1, ease: "easeInOut" }}
-        className="text-[8px] md:text-[10px] tracking-[0.2em] text-zinc-800 flex flex-col gap-1 font-light whitespace-nowrap text-center"
+        className="flex flex-col gap-1 whitespace-nowrap text-center text-[8px] font-light tracking-[0.2em] text-zinc-800 md:text-[10px]"
       >
         <p>{message}</p>
         <p>{message}</p>
@@ -125,7 +129,6 @@ export function HomePage({ onUpload }: HomePageProps) {
   const [popupData, setPopupData] = useState({ x: 50, y: 50, message: "", opacity: 0.5, isImage: false });
   const [hasUploaded, setHasUploaded] = useState(false);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [isUploading, setIsUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -189,11 +192,12 @@ export function HomePage({ onUpload }: HomePageProps) {
   }, []);
 
   return (
-    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-center gap-12 px-8 md:px-32 lg:px-64 py-12">
-      <header className="w-full flex justify-between items-center text-zinc-800/90 z-10 relative">
+    <div className="min-h-screen bg-white text-black font-sans flex flex-col items-center justify-center gap-12 px-8 py-12 md:px-32 lg:px-64">
+      <header className="relative z-10 flex w-full items-center justify-between text-zinc-800/90">
         <div className="flex flex-row gap-3 items-center">
           <h1 className="text-3xl md:text-4xl font-extralight">TUNETREND</h1>
           <KeyboardMusic size={32} />
+          <TuneTrendInfo />
         </div>
         <GithubIcon />
       </header>
@@ -204,7 +208,7 @@ export function HomePage({ onUpload }: HomePageProps) {
           type="file" 
           ref={fileInputRef} 
           onChange={handleFileChange} 
-          accept=".wav,.mp3" 
+          accept={SUPPORTED_AUDIO_FORMATS}
           className="hidden" 
         />
         {!hasUploaded ? (
