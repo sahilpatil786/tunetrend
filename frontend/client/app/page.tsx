@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import * as THREE from "three";
+import { Canvas, useThree } from "@react-three/fiber";
+import { animate } from "motion/react";
 import GenreSelection from "@/components/GenreSelection";
 import { HomePage } from "@/components/HomePage";
 import { LoadingScreen } from "@/components/LoadingScreen";
-import MusicWaveBackground from "@/components/MusicWaveBackground";
+
 import ResultPage from "@/components/ResultPage";
 import UploadStatistics, { RhythmBubble } from "@/components/UploadStatistics";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -118,6 +120,30 @@ function fadeOutAudio(audio: HTMLAudioElement, duration = 1200, onDone?: () => v
   requestAnimationFrame(tick);
 }
 
+// ── GLOBAL 3D RIG ──
+// Orchestrates the Dolly Zoom camera effect
+function DollyZoomRig({ appState }: { appState: string }) {
+  const { camera } = useThree();
+
+  useEffect(() => {
+    if (appState === "result") {
+      // Start zoomed in, slowly pull back to z=5.5 over 1.8s (matching entryBlobScale)
+      camera.position.z = 5.0;
+      const camControls = animate(5.0, 5.5, {
+        duration: 1.8,
+        ease: [0.22, 1, 0.36, 1],
+        onUpdate: (v) => { camera.position.z = v; }
+      });
+      return () => camControls.stop();
+    } else {
+      // For home, genre, loading, and stats, remain static
+      camera.position.z = 5.0;
+    }
+  }, [appState, camera]);
+
+  return null;
+}
+
 export default function Home() {
   const [appState, setAppState] = useState<AppState>("home");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -129,6 +155,9 @@ export default function Home() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const objectUrlRef = useRef<string | null>(null);
+  
+  const blobGroupRef = useRef<THREE.Group>(null);
+  const canvasContainerRef = useRef<HTMLDivElement>(null);
 
   // Dedicated effect: fade out and clean up audio when returning to home or genre
   useEffect(() => {
@@ -333,29 +362,24 @@ export default function Home() {
       }
     }
 
-    if (appState === "result" && audioRef.current && audioPreview.available) {
-      if (!audioRef.current.paused) {
-        audioRef.current.volume = 0.5;
-      }
-    }
-
     return undefined;
   }, [appState, audioPreview.available]);
 
-  const showBlob = appState === "loading" || appState === "stats";
-  const showWave = audioPreview.available && appState === "result";
+  const showBlob = appState === "loading" || appState === "stats" || appState === "result";
 
   return (
     <main className="min-h-screen relative bg-white dark:bg-zinc-950 font-sans text-zinc-900 dark:text-zinc-100 selection:bg-zinc-200 dark:selection:bg-zinc-700">
       <ThemeToggle />
-      {showWave && <MusicWaveBackground analyser={analyser} enabled={showWave} />}
       {showBlob && (
-        <div className="fixed inset-0 z-[1] pointer-events-none">
-          <Canvas camera={{ position: [0, 0, 5], fov: 60 }}>
+        <div ref={canvasContainerRef} className="fixed inset-0 z-[1] pointer-events-none transition-opacity duration-300">
+          <Canvas camera={{ position: [0, 0, 5.0], fov: 60 }}>
+            <DollyZoomRig appState={appState} />
             <ambientLight intensity={1.2} />
             <directionalLight position={[5, 10, 5]} intensity={2} color="#ffffff" />
             <directionalLight position={[-5, -10, -5]} intensity={1} color="#a1a1aa" />
-            <RhythmBubble analyser={analyser} />
+            <group ref={blobGroupRef}>
+              <RhythmBubble analyser={analyser} />
+            </group>
           </Canvas>
         </div>
       )}
@@ -367,6 +391,7 @@ export default function Home() {
             duration={uiDuration * 0.667}
             analysisData={analysisData}
             analyser={analyser}
+            blobGroupRef={blobGroupRef}
             audioPreviewMessage={audioPreview.message}
             onComplete={() => setAppState("result")}
           />
@@ -375,6 +400,8 @@ export default function Home() {
           <ResultPage
             analysisData={analysisData}
             analyser={analyser}
+            blobGroupRef={blobGroupRef}
+            canvasContainerRef={canvasContainerRef}
             onExitStart={() => {
               if (audioRef.current && !audioRef.current.paused) {
                 fadeOutAudio(audioRef.current, 1200);
