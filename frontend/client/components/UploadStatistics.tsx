@@ -28,28 +28,48 @@ export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
 
       analyser.getByteFrequencyData(dataArray);
 
-      // --- BASS DETECTION ---
-      let bass = 0;
-      for (let i = 0; i < 4; i++) bass += dataArray[i];
-      bass = bass / (4 * 255); // normalize 0–1
+      // --- FREQUENCY ANALYSIS ---
+      let bass = 0, mids = 0, highs = 0;
+      const bassCount = 6;
+      const midCount = 12;
+      const highCount = 20;
 
-      // --- SCALE (same as before) ---
-      const targetScale = 0.8 + bass * 0.4;
+      for (let i = 0; i < bassCount; i++) bass += dataArray[i];
+      bass = bass / (bassCount * 255);
+
+      for (let i = bassCount; i < bassCount + midCount; i++) mids += dataArray[i];
+      mids = mids / (midCount * 255);
+
+      for (let i = bassCount + midCount; i < bassCount + midCount + highCount; i++) highs += dataArray[i];
+      highs = highs / (highCount * 255);
+
+      // Make transients punchier by raising to a power, and clamp to prevent explosion
+      bass = Math.pow(Math.min(1, bass), 1.5);
+      highs = Math.pow(Math.min(1, highs), 1.5);
+
+      // --- SCALE (driven heavily by Bass) ---
+      // Returned base scale back to normal (0.8) since we reverted the geometry radius to 1
+      const targetScale = 0.8 + bass * 0.2;
       meshRef.current.scale.lerp(
         new THREE.Vector3(targetScale, targetScale, targetScale),
-        0.2
+        0.3
       );
 
-      // --- DISTORTION ---
+      // --- DISTORTION (Creates the "spikes", driven by Bass + Highs) ---
+      // Tamed target distort significantly to prevent vertex shooting limits
+      const targetDistort = 0.15 + (bass * 0.3) + (highs * 0.3);
       material.distort = THREE.MathUtils.lerp(
         material.distort,
-        0.3 + bass * 0.4,
-        0.2
+        targetDistort,
+        0.3
       );
 
+      // --- SPEED (Noise movement) ---
+      // Subtle base speed to allow the material noise to swirl (rotating in place smoothly),
+      // but spikes instantly on high frequencies to create a jitter effect.
       material.speed = THREE.MathUtils.lerp(
-        material.speed ?? 0.5,
-        0.4 + bass * 0.4,
+        material.speed ?? 0.1,
+        0.3 + highs * 3.0,
         0.2
       );
 
@@ -57,15 +77,15 @@ export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
       // 🎨 COLOR REACTIVITY
       // =========================
 
-      // Bass → hue (blue → pink → red)
-      const hue = 220 - bass * 200;
+      // Base Hue driven by overall energy
+      const hue = 220 - (bass * 100 + mids * 100);
       const baseColor = new THREE.Color(`hsl(${hue}, 100%, 60%)`);
 
       // Subtle shimmer using time
       const time = performance.now() * 0.001;
       const shimmer = new THREE.Color().setRGB(
-        0.5 + 0.5 * Math.sin(time + bass * 5),
-        0.5 + 0.5 * Math.sin(time + 2 + bass * 5),
+        0.5 + 0.5 * Math.sin(time + highs * 5),
+        0.5 + 0.5 * Math.sin(time + 2 + mids * 5),
         0.5 + 0.5 * Math.sin(time + 4 + bass * 5)
       );
 
@@ -82,7 +102,7 @@ export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
 
       material.emissiveIntensity = THREE.MathUtils.lerp(
         material.emissiveIntensity,
-        0.2 + bass * 1.5,
+        0.2 + bass * 1.0 + highs * 0.5,
         0.2
       );
     }
@@ -96,23 +116,24 @@ export function RhythmBubble({ analyser }: { analyser: AnalyserNode | null }) {
       <directionalLight position={[-5, -10, -5]} intensity={1} color="#a1a1aa" />
 
       {/* Bubble */}
-      <mesh ref={meshRef} position={[0, -0.5, 0]}>
-        <sphereGeometry args={[1, 64, 64]} />
+      <mesh ref={meshRef} position={[0, 0, 0]}>
+        {/* Returned geometry back to default radius 1, keeping high resolution for spikes */}
+        <sphereGeometry args={[1, 128, 128]} />
         <MeshDistortMaterial
           ref={materialRef}
           color="#ffffff"
           emissive="#ffffff"
           emissiveIntensity={0.2}
-          roughness={0.1}
-          metalness={0.4}
-          distort={0.4}
-          speed={0.5}
+          roughness={0.2}
+          metalness={0.5}
+          distort={0.15}
+          speed={0.2}
         />
       </mesh>
 
       {/* Shadow */}
       <ContactShadows
-        position={[0, -2.5, 0]}
+        position={[0, -2.0, 0]}
         opacity={0.3}
         scale={4}
         blur={2.5}
@@ -132,6 +153,7 @@ interface UploadStatisticsProps {
     subscores?: Record<string, number>;
   } | null;
   analyser?: AnalyserNode | null;
+  blobGroupRef?: React.RefObject<THREE.Group | null>;
   audioPreviewMessage?: string | null;
   onComplete?: () => void;
 }
@@ -158,7 +180,7 @@ function TitleAndStats({ step, data }: { step: number; data?: UploadStatisticsPr
         transition={{ duration: 0.8, ease: "easeOut" }}
         className="mb-8"
       >
-        <h2 className="text-3xl md:text-5xl font-light text-zinc-900 tracking-wide">{filename}</h2>
+        <h2 className="text-3xl md:text-5xl font-light text-zinc-900 dark:text-zinc-100 tracking-wide">{filename}</h2>
       </motion.div>
 
       <motion.div
@@ -169,15 +191,15 @@ function TitleAndStats({ step, data }: { step: number; data?: UploadStatisticsPr
       >
         <div className="flex flex-col gap-1">
           <span className="text-[10px] tracking-widest text-zinc-500 uppercase">BPM</span>
-          <span className="text-2xl font-normal text-zinc-900">{bpm}</span>
+          <span className="text-2xl font-normal text-zinc-900 dark:text-zinc-100">{bpm}</span>
         </div>
         <div className="flex flex-col gap-1">
           <span className="text-[10px] tracking-widest text-zinc-500 uppercase">GENRE</span>
-          <span className="text-2xl font-normal text-zinc-900">{genre}</span>
+          <span className="text-2xl font-normal text-zinc-900 dark:text-zinc-100">{genre}</span>
         </div>
         <div className="flex flex-col gap-1">
           <span className="text-[10px] tracking-widest text-zinc-500 uppercase">TIER</span>
-          <span className="text-xl md:text-2xl font-normal text-zinc-900 leading-tight">{tier}</span>
+          <span className="text-xl md:text-2xl font-normal text-zinc-900 dark:text-zinc-100 leading-tight">{tier}</span>
         </div>
       </motion.div>
     </motion.div>
@@ -197,7 +219,7 @@ function FadingFeature({ label, value, step }: { label: string; value: string; s
       <span className="text-[10px] md:text-xs tracking-widest text-zinc-500 uppercase font-light text-2xl">
         {label}
       </span>
-      <span className="text-6xl md:text-8xl font-light text-zinc-900 text-24">
+      <span className="text-6xl md:text-8xl font-light text-zinc-900 dark:text-zinc-100 text-24">
         {value}
       </span>
     </motion.div>
@@ -231,6 +253,7 @@ export default function UploadStatistics({
   duration = 8000,
   analysisData,
   analyser,
+  blobGroupRef,
   audioPreviewMessage,
   onComplete
 }: UploadStatisticsProps) {
@@ -283,7 +306,7 @@ export default function UploadStatistics({
   }, [duration, onComplete]);
 
   return (
-    <div className="relative w-full h-screen overflow-hidden font-sans text-white">
+    <div className="relative w-full h-screen overflow-hidden font-sans text-zinc-900 dark:text-zinc-100">
 
       {/* 2. BASE BLUR (Always there, just blurs) */}
       <motion.div

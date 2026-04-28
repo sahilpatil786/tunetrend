@@ -17,18 +17,16 @@ function applyTheme(isDark: boolean) {
 }
 
 export function ThemeToggle() {
-  const [isDark, setIsDark] = useState(() => {
-    if (typeof window === "undefined") {
-      return false;
-    }
+  const [mounted, setMounted] = useState(false);
+  const [isDark, setIsDark] = useState(false);
 
+  useEffect(() => {
+    setMounted(true);
     const storedTheme = window.localStorage.getItem(STORAGE_KEY);
-    if (storedTheme) {
-      return storedTheme === "dark";
-    }
-
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  });
+    const isDarkMode = storedTheme === "dark" || (!storedTheme && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    setIsDark(isDarkMode);
+    applyTheme(isDarkMode);
+  }, []);
 
   useEffect(() => {
     applyTheme(isDark);
@@ -40,6 +38,10 @@ export function ThemeToggle() {
     window.localStorage.setItem(STORAGE_KEY, nextIsDark ? "dark" : "light");
     setIsDark(nextIsDark);
   };
+
+  if (!mounted) {
+    return null;
+  }
 
   return (
     <button
