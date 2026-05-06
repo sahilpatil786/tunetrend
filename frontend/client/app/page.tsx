@@ -30,6 +30,7 @@ type AnalysisData = {
   score?: number;
   tier?: string;
   tier_desc?: string;
+  tier_color?: string;
   tempo_bpm?: number;
   subscores?: Record<string, number>;
   strengths?: string[];

@@ -5,6 +5,7 @@ import { KeyboardMusic, ArrowLeft } from "lucide-react";
 import { motion, useScroll, useTransform, useSpring, useMotionValueEvent, useMotionValue, animate } from "motion/react";
 import * as THREE from "three";
 import { TuneTrendInfo } from "@/components/TuneTrendInfo";
+import { Radar, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Tooltip as RechartsTooltip } from 'recharts';
 
 function GithubIcon() {
   return (
@@ -33,7 +34,9 @@ function GithubIcon() {
 interface ResultPageProps {
   analysisData: {
     score?: number;
+    tier?: string;
     tier_desc?: string;
+    tier_color?: string;
     subscores?: Record<string, number>;
     strengths?: string[];
     improvements?: string[];
@@ -78,13 +81,24 @@ function MetricCard({
 export default function ResultPage({ analysisData, analyser, blobGroupRef, canvasContainerRef, onExitStart, onBack }: ResultPageProps) {
   const [exiting, setExiting] = useState(false);
   const [scoreVisible, setScoreVisible] = useState(false);
+  const [metricsView, setMetricsView] = useState<'grid' | 'radial'>('grid');
   const containerRef = useRef<HTMLDivElement>(null);
 
   const score = analysisData?.score ?? 0;
   const tierDesc = analysisData?.tier_desc ?? "Analysis complete.";
+  const tierColorStr = analysisData?.tier_color || "#34d399";
   const subscores = analysisData?.subscores ?? {};
   const topFeatures = analysisData?.top_features ?? [];
+  
+  const subscorerEntries = Object.entries(subscores);
+  const metricsChartData = subscorerEntries.map(([k, v]) => ({
+    feature: k.replace(/_/g, " ").toUpperCase(),
+    value: Math.round(v as number)
+  }));
+
   const closestMatch = analysisData?.closest_match;
+
+
 
   const { scrollYProgress } = useScroll({ container: containerRef });
 
@@ -141,6 +155,9 @@ export default function ResultPage({ analysisData, analyser, blobGroupRef, canva
     });
 
     const timer = setTimeout(() => setScoreVisible(true), 600);
+
+
+
     return () => {
       clearTimeout(timer);
       controls.stop();
@@ -150,14 +167,12 @@ export default function ResultPage({ analysisData, analyser, blobGroupRef, canva
         blobGroupRef.current.position.set(0, 0, 0);
       }
     };
-  }, [blobGroupRef, canvasContainerRef, entryBlobScale]);
+  }, [blobGroupRef, canvasContainerRef, entryBlobScale, analysisData]);
 
   const handleBack = () => {
     onExitStart?.();
     setExiting(true);
   };
-
-  const subscorerEntries = Object.entries(subscores);
 
   return (
     <motion.div
@@ -264,6 +279,7 @@ export default function ResultPage({ analysisData, analyser, blobGroupRef, canva
             <span className="text-[8px] md:text-[9px] tracking-widest uppercase font-light text-zinc-900/80 dark:text-zinc-100 text-center max-w-xs drop-shadow-md leading-relaxed mt-1">
               {tierDesc}
             </span>
+
           </div>
         </motion.div>
 
@@ -304,11 +320,19 @@ export default function ResultPage({ analysisData, analyser, blobGroupRef, canva
           {subscorerEntries.length > 0 && (
             <div className="flex flex-col gap-8">
               <MetricCard delay={0}>
-                <h2 className="text-xl md:text-2xl font-light text-zinc-400 dark:text-zinc-500 tracking-[0.2em] uppercase">
-                  Song Metrics
-                </h2>
+                <div className="flex flex-col md:flex-row md:justify-between md:items-center gap-4">
+                  <h2 className="text-xl md:text-2xl font-light text-zinc-400 dark:text-zinc-500 tracking-[0.2em] uppercase">
+                    Song Metrics
+                  </h2>
+                  <div className="flex items-center gap-1 bg-zinc-100 dark:bg-zinc-800 p-1 rounded-xl self-start md:self-auto">
+                    <button onClick={() => setMetricsView('grid')} className={`px-4 py-1.5 rounded-lg text-xs tracking-wider uppercase transition-all ${metricsView === 'grid' ? 'bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-zinc-100 font-medium' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}>Table</button>
+                    <button onClick={() => setMetricsView('radial')} className={`px-4 py-1.5 rounded-lg text-xs tracking-wider uppercase transition-all ${metricsView === 'radial' ? 'bg-white dark:bg-zinc-700 shadow-sm text-zinc-900 dark:text-zinc-100 font-medium' : 'text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300'}`}>Radial</button>
+                  </div>
+                </div>
               </MetricCard>
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              
+              {metricsView === 'grid' ? (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {subscorerEntries.map(([key, value], idx) => {
                   const label = key.replace(/_/g, " ");
                   const val = Math.round(value as number);
@@ -337,6 +361,36 @@ export default function ResultPage({ analysisData, analyser, blobGroupRef, canva
                   );
                 })}
               </div>
+              ) : (
+                <MetricCard delay={0}>
+                  <div className="overflow-hidden border border-zinc-100 dark:border-zinc-800 rounded-2xl shadow-sm bg-white dark:bg-zinc-900 p-6 flex flex-col items-center justify-center h-[400px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <RadarChart cx="50%" cy="50%" outerRadius="70%" data={metricsChartData}>
+                        <PolarGrid stroke="#a1a1aa" opacity={0.2} />
+                        <PolarAngleAxis 
+                          dataKey="feature" 
+                          tick={{ fill: '#71717a', fontSize: 11, fontWeight: 300, letterSpacing: '0.05em' }} 
+                        />
+                        <PolarRadiusAxis angle={30} domain={[0, 100]} tick={false} axisLine={false} />
+                        <RechartsTooltip 
+                          contentStyle={{ backgroundColor: 'rgba(24, 24, 27, 0.95)', border: '1px solid rgba(255,255,255,0.1)', borderRadius: '12px', color: '#fff', fontSize: '12px', letterSpacing: '0.05em', fontWeight: 300 }}
+                          itemStyle={{ color: tierColorStr, fontWeight: 400 }}
+                          formatter={(value: any) => [`${value}/100`, 'Score']}
+                        />
+                        <Radar
+                          name="Score"
+                          dataKey="value"
+                          stroke={tierColorStr}
+                          strokeWidth={1.5}
+                          fill={tierColorStr}
+                          fillOpacity={0.15}
+                          isAnimationActive={true}
+                        />
+                      </RadarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </MetricCard>
+              )}
             </div>
           )}
 
