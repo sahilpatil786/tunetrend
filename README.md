@@ -1,8 +1,25 @@
 # TuneTrend
 
+## Author / My Contributions
+
+This is a fork of the [AI-Mentorship-S26/tunetrend](https://github.com/AI-Mentorship-S26/tunetrend) team project. My direct contributions to the original project:
+
+- **Audio feature extraction pipeline** (`backend/app.py`) — the librosa-based feature engineering (MFCCs, chroma, spectral contrast/centroid/rolloff/bandwidth/flatness, ZCR, RMS, tempo, onset strength, tonnetz, HPSS harmonic–percussive ratio, mel-spectrogram statistics).
+- **XGBoost regression modeling** (`backend/app.py`) — the per-genre training pipeline (`QuantileTransformer` + `XGBRegressor`, `GroupShuffleSplit` by artist, percentile-based scoring, and feature-importance/nearest-track interpretability output).
+
 **TuneTrend** is a genre-aware **audio popularity estimator**. You upload a track, pick a genre (each backed by its own trained model), and the server extracts rich audio features, runs an **XGBoost regressor** trained on historical listening data, and returns a **0–100 score** (percentile of predicted log listends vs. that genre’s training set), plain-language **tiers**, **interpretive subscores**, model **feature importances**, and when available a **closest matching track** from the training data.
 
 > The score describes how much your file’s *audio fingerprint* resembles the distribution of a labeled dataset for that genre — not a promise of commercial success or “quality.”
+
+## Live demo
+
+| Upload a track | Pick a genre |
+|---|---|
+| ![Upload screen](docs/screenshots/02-upload-ready.png) | ![Genre selection](docs/screenshots/03-genre-select.png) |
+
+| Score (Three.js visual) | Interpretive subscores | Feature importances |
+|---|---|---|
+| ![Score reveal](docs/screenshots/04-result-score.png) | ![Subscores and highlights](docs/screenshots/05-result-detail.png) | ![Key drivers table](docs/screenshots/06-result-detail2.png) |
 
 ## Repository layout
 
@@ -26,12 +43,13 @@ Training uses a **GroupShuffleSplit** on **artist** (when `artist_id` is present
 
 ### Backend (Python)
 
-Install a recent **Python 3.10+** and dependencies implied by `backend/app.py`, for example:
+Install a recent **Python 3.10+**, then from `backend/`:
 
-- `flask`, `flask-cors`
-- `numpy`, `pandas`, `scipy`
-- `scikit-learn`, `xgboost`
-- `librosa` (pulls in audio stack such as `soundfile` / `audioread` on your platform)
+```bash
+pip install -r requirements.txt
+```
+
+This installs `flask`, `flask-cors`, `python-dotenv`, `numpy`, `pandas`, `scipy`, `scikit-learn`, `xgboost`, and `librosa` (audio stack, including `soundfile`).
 
 > **FFmpeg** or other system decoders are often required for some formats; install per [librosa’s documentation](https://librosa.org/) for your OS.
 
@@ -51,6 +69,19 @@ Install a recent **Python 3.10+** and dependencies implied by `backend/app.py`, 
   ```bash
   export NEXT_PUBLIC_BACKEND_URL=http://127.0.0.1:5001
   ```
+
+### Backend secrets (`.env`)
+
+Copy `backend/.env.example` to `backend/.env` and fill in your own values (`.env` is gitignored):
+
+```bash
+cd backend
+cp .env.example .env
+python -c "import secrets; print(secrets.token_hex(32))"   # paste into SECRET_KEY
+```
+
+- `SECRET_KEY` — Flask session signing key. If unset, a random key is generated per process start (sessions won't persist across restarts).
+- `ADMIN_PASSWORD` — password for `/admin`. If unset, password-based admin login is disabled.
 
 ## Run locally
 
@@ -93,7 +124,7 @@ Open the app URL shown in the terminal (typically [http://localhost:3000](http:/
 
 ## Security note for production
 
-The repository contains **default secrets and passwords in source** (Flask `secret_key`, admin password, etc.). **Change these** and use environment variables before any public deployment.
+Secrets (`SECRET_KEY`, `ADMIN_PASSWORD`) are read from environment variables / `backend/.env` — see [Backend secrets](#backend-secrets-env) above. Set strong, unique values before any public deployment; do not reuse the values from `.env.example`.
 
 ## Tech stack (summary)
 

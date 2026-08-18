@@ -2,9 +2,11 @@ import os
 import tempfile
 import logging
 import pickle
+import secrets
 
 import numpy as np
 import pandas as pd
+from dotenv import load_dotenv
 from flask import Flask, request, jsonify, render_template, session, redirect, url_for
 from flask_cors import CORS
 from scipy import stats
@@ -15,18 +17,20 @@ from sklearn.preprocessing import QuantileTransformer
 from xgboost import XGBRegressor
 
 
+load_dotenv()
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
 
 app = Flask(__name__)
 CORS(app)
-app.secret_key = "TuneTrend-secret-2024"
+app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 app.config["MAX_CONTENT_LENGTH"] = 100 * 1024 * 1024  # 100MB
 
 
 MODELS_DIR     = os.path.join(os.path.dirname(__file__), "models")
 LEGACY_MODELS_DIR = os.path.dirname(__file__)
-ADMIN_PASSWORD = "movement"
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD")
 
 
 METADATA_COLS = {
@@ -458,7 +462,8 @@ def admin():
 def admin_login():
     error = None
     if request.method == "POST":
-        if request.form.get("password") == ADMIN_PASSWORD:
+        submitted = request.form.get("password")
+        if ADMIN_PASSWORD and submitted == ADMIN_PASSWORD:
             session["admin"] = True
             return redirect(url_for("admin"))
         error = "Incorrect password."
@@ -521,7 +526,8 @@ def admin_delete(genre):
     payload = request.get_json(silent=True) or {}
     provided_password = payload.get("password") or request.form.get("password")
 
-    if not session.get("admin") and provided_password != ADMIN_PASSWORD:
+    is_password_auth = bool(ADMIN_PASSWORD) and provided_password == ADMIN_PASSWORD
+    if not session.get("admin") and not is_password_auth:
         return jsonify({"error": "Unauthorized."}), 401
 
     removed = False

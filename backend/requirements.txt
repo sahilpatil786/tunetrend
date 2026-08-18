@@ -1,0 +1,10 @@
+flask
+flask-cors
+python-dotenv
+numpy
+pandas
+scipy
+scikit-learn
+xgboost
+librosa
+soundfile
